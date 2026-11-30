@@ -1,0 +1,13 @@
+[deps]
+BayesianNetworkLearning = "c6f86d51-2ece-4d71-8f22-93eafaa418c3"
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+EcologicalInterfaces = "8e6d5b20-9a4f-4c72-b61e-3f2d7c8a9104"
+
+[sources]
+BayesianNetworkLearning = {path = ".."}
+EcologicalInterfaces = {rev = "main", url = "https://github.com/ecorecipes/EcologicalInterfaces.jl"}
+
+[compat]
+Documenter = "1"
+EcologicalInterfaces = "0.1"
+julia = "1.13"
