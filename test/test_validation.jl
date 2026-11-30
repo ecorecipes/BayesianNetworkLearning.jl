@@ -175,9 +175,9 @@
                        atol=1e-10)
         @test isapprox(bn_score(dag_true, cds; score=:bic_g), gt["scores"]["bic_g"];
                        atol=1e-10)
-        @test isapprox(bn_score(dag_true, cds; score=:bge), gt["scores"]["bge"]; atol=1e-10)
+        @test isapprox(bn_score(dag_true, cds; score=:bge), gt["scores"]["bge"]; atol=1e-9)
         @test isapprox(bn_score(dag_true, cds; score=:bge, iss_mu=2.0, iss_w=12.0),
-                       gt["scores"]["bge_alt"]; atol=1e-10)
+                       gt["scores"]["bge_alt"]; atol=1e-9)
 
         gfit = fit_gaussian_bn(dag_true, cds)
         for nm in nms

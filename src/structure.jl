@@ -373,6 +373,11 @@ end
 # 3. Hill-Climbing (`learn_hc`) & Tabu Search (`learn_tabu`)
 # ==============================================================================
 
+# Deterministic tie-breaking tolerance so score-equivalent moves (e.g. u -> v vs v -> u
+# under Gaussian BIC/BGe) that differ only by O(1e-13) BLAS/QR rounding break ties in
+# canonical (u, v) order across ARM64 and x86_64 platforms.
+const _SCORE_TIE_TOL = 1e-10
+
 function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w::Float64,
                        variance::Symbol, max_parents::Union{Nothing,Int},
                        blacklist, whitelist, tabu_length::Int, max_tabu_steps::Int,
@@ -443,7 +448,7 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
         non_improving = 0
 
         for _step in 1:max_iter
-            best_delta = tabu_length > 0 ? -Inf : 1e-10
+            best_delta = tabu_length > 0 ? -Inf : _SCORE_TIE_TOL
             best_op = 0 # 1 = add, 2 = remove, 3 = reverse
             best_u = 0
             best_v = 0
@@ -467,7 +472,8 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                     push!(pa_v, u)
                     sv_new = _eval_local!(oracle, v, pa_v)
                     delta = sv_new - node_scores[v]
-                    if delta > best_delta
+                    if (best_op == 0 && delta > best_delta) ||
+                       (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_op = 1
                         best_u = u
@@ -488,7 +494,8 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                         if ok_del
                             sv_new = _eval_local!(oracle, v, pa_v_new)
                             delta = sv_new - node_scores[v]
-                            if delta > best_delta
+                            if (best_op == 0 && delta > best_delta) ||
+                               (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                                 best_delta = delta
                                 best_op = 2
                                 best_u = u
@@ -515,7 +522,8 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                                     su_new = _eval_local!(oracle, u, pa_u)
                                     delta = (sv_new - node_scores[v]) +
                                             (su_new - node_scores[u])
-                                    if delta > best_delta
+                                    if (best_op == 0 && delta > best_delta) ||
+                                       (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                                         best_delta = delta
                                         best_op = 3
                                         best_u = u
@@ -531,7 +539,7 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
             end
 
             best_op == 0 && break
-            if tabu_length == 0 && best_delta <= 1e-10
+            if tabu_length == 0 && best_delta <= _SCORE_TIE_TOL
                 break
             end
 
@@ -548,10 +556,10 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                 node_scores[best_v] = best_sv
                 node_scores[best_u] = best_su
             end
-            cur_score += best_delta
+            cur_score = sum(node_scores)
             total_steps += 1
 
-            if cur_score > best_score + 1e-10
+            if cur_score > best_score + _SCORE_TIE_TOL
                 best_score = cur_score
                 best_adj = copy(adj)
                 non_improving = 0
@@ -573,7 +581,7 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
             end
         end
 
-        if best_score > global_best_score
+        if best_score > global_best_score + _SCORE_TIE_TOL
             global_best_score = best_score
             global_best_adj = best_adj
         end
@@ -817,7 +825,8 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
                     pa_plus = vcat(pa_base, [x])
                     delta = _eval_local!(oracle, y, pa_plus) -
                             _eval_local!(oracle, y, pa_base)
-                    if delta > best_delta
+                    if (best_x == 0 && delta > best_delta) ||
+                       (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_x = x
                         best_y = y
@@ -871,7 +880,8 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
                     pa_with_x = vcat(pa_wo_x, [x])
                     delta = _eval_local!(oracle, y, pa_wo_x) -
                             _eval_local!(oracle, y, pa_with_x)
-                    if delta > best_delta
+                    if (best_x == 0 && delta > best_delta) ||
+                       (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_x = x
                         best_y = y
