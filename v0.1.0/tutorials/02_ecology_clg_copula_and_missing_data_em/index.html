@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds · BayesianNetworkLearning.jl</title><meta name="title" content="Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds · BayesianNetworkLearning.jl"/><meta property="og:title" content="Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds · BayesianNetworkLearning.jl"/><meta property="twitter:title" content="Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds · BayesianNetworkLearning.jl"/><meta name="description" content="Documentation for BayesianNetworkLearning.jl."/><meta property="og:description" content="Documentation for BayesianNetworkLearning.jl."/><meta property="twitter:description" content="Documentation for BayesianNetworkLearning.jl."/><meta property="og:url" content="https://ecorecipes.github.io/BayesianNetworkLearning.jl/tutorials/02_ecology_clg_copula_and_missing_data_em/"/><meta property="twitter:url" content="https://ecorecipes.github.io/BayesianNetworkLearning.jl/tutorials/02_ecology_clg_copula_and_missing_data_em/"/><link rel="canonical" href="https://ecorecipes.github.io/BayesianNetworkLearning.jl/tutorials/02_ecology_clg_copula_and_missing_data_em/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">BayesianNetworkLearning.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case Studies &amp; Tutorials</span><ul><li><a class="tocitem" href="../01_ecology_asia_and_river_water_quality_bn/">Discrete structure learning, equivalence classes, and estuarine water-quality Bayesian networks (Lauritzen &amp; Spiegelhalter 1988; Borsuk et al. 2004; Marcot et al. 2006)</a></li><li class="is-active"><a class="tocitem" href>Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#Part-1:-Hybrid-watershed-Conditional-Linear-Gaussian-(CLG)-network"><span>Part 1: Hybrid watershed Conditional Linear Gaussian (CLG) network</span></a></li><li><a class="tocitem" href="#Part-2:-Nonparametric-Gaussian-Copula-BN-for-right-skewed-hydrology"><span>Part 2: Nonparametric Gaussian Copula BN for right-skewed hydrology</span></a></li><li><a class="tocitem" href="#Part-3:-Recovering-20%-missing-monitoring-records-via-exact-EM"><span>Part 3: Recovering 20% missing monitoring records via exact EM</span></a></li><li><a class="tocitem" href="#Part-4:-Quantifying-discretisation-loss-via-ResilienceCore.coarsening_bound"><span>Part 4: Quantifying discretisation loss via <code>ResilienceCore.coarsening_bound</code></span></a></li></ul></li><li><a class="tocitem" href="../03_ecology_credal_bn_conservation_decisions/">Imprecise Dirichlet Credal Bayesian networks for small-sample conservation decisions (Walley 1996; Zaffalon 2002; Marcot et al. 2006)</a></li></ul></li><li><a class="tocitem" href="../../categorical/">Categorical Blueprint</a></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/data_and_dag/">Datasets, discretisation and DAG primitives</a></li><li><a class="tocitem" href="../../api/scoring_and_structure/">Network scoring and structure learning</a></li><li><a class="tocitem" href="../../api/parameters_continuous_credal/">Parameter learning, continuous/hybrid and credal BNs</a></li><li><a class="tocitem" href="../../api/extensions/">Ecosystem interfaces, extensions and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case Studies &amp; Tutorials</a></li><li class="is-active"><a href>Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/BayesianNetworkLearning.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/BayesianNetworkLearning.jl/blob/main/docs/src/tutorials/02_ecology_clg_copula_and_missing_data_em.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Hybrid-Conditional-Linear-Gaussian-networks,-nonparametric-Gaussian-copula-BNs,-missing-data-EM,-and-discretisation-coarsening-bounds"><a class="docs-heading-anchor" href="#Hybrid-Conditional-Linear-Gaussian-networks,-nonparametric-Gaussian-copula-BNs,-missing-data-EM,-and-discretisation-coarsening-bounds">Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds</a><a id="Hybrid-Conditional-Linear-Gaussian-networks,-nonparametric-Gaussian-copula-BNs,-missing-data-EM,-and-discretisation-coarsening-bounds-1"></a><a class="docs-heading-anchor-permalink" href="#Hybrid-Conditional-Linear-Gaussian-networks,-nonparametric-Gaussian-copula-BNs,-missing-data-EM,-and-discretisation-coarsening-bounds" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#part-1-hybrid-watershed-conditional-linear-gaussian-clg-network">Part 1: Hybrid watershed Conditional Linear Gaussian (CLG) network</a></li><li><a href="#part-2-nonparametric-gaussian-copula-bn-for-right-skewed-hydrology">Part 2: Nonparametric Gaussian Copula BN for right-skewed hydrology</a></li><li><a href="#part-3-recovering-20-missing-monitoring-records-via-exact-em">Part 3: Recovering 20% missing monitoring records via exact EM</a></li><li><a href="#part-4-quantifying-discretisation-loss-via-resiliencecorecoarsening_bound">Part 4: Quantifying discretisation loss via <code>ResilienceCore.coarsening_bound</code></a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Ecological monitoring records rarely arrive as clean, fully observed categorical tables. Watershed and community-ecology studies typically combine:</p><ol><li><strong>Mixed categorical and continuous variables</strong> — such as catchment  land-use regime or riparian buffer status interacting with  continuous precipitation, nutrient concentrations, and benthic  biomass — modelled cleanly by <strong>Conditional Linear Gaussian (CLG)</strong>  hybrid Bayesian networks (<strong>Lauritzen &amp; Wermuth 1989</strong>, <em>Annals of  Statistics</em> 17:31–57).</li><li><strong>Strongly right-skewed continuous hydrological and biogeochemical  measurements</strong> — such as stream discharge, total phosphorus load,  and chlorophyll-<em>a</em> — where linear-Gaussian marginal assumptions  break down but <strong>nonparametric Gaussian Copula Bayesian networks</strong>  (<strong>Hanea, Kurowicka &amp; Cooke 2006</strong>; <strong>Elidan 2010</strong>) preserve exact  empirical marginals alongside graphical conditional independence  structure.</li><li><strong>Incomplete field monitoring records</strong> — sensor dropouts and missed  seasonal surveys leaving 20% of cells <code>missing</code> — recovered without  discarding partial rows via exact Variable-Elimination  <strong>Expectation–Maximisation (EM)</strong> (<code>fit_bn_em</code>).</li><li><strong>Discretisation loss</strong> — when continuous or hybrid BNs are  coarsened into discrete CPTs for tabular inference,  <code>ResilienceCore.coarsening_bound</code>  (<code>discretization_coarsening_bound</code>) certifies exact Total Variation  distance, KL divergence, and Pinsker upper bounds across  discretisation schemes and bin counts.</li></ol><h2 id="Part-1:-Hybrid-watershed-Conditional-Linear-Gaussian-(CLG)-network"><a class="docs-heading-anchor" href="#Part-1:-Hybrid-watershed-Conditional-Linear-Gaussian-(CLG)-network">Part 1: Hybrid watershed Conditional Linear Gaussian (CLG) network</a><a id="Part-1:-Hybrid-watershed-Conditional-Linear-Gaussian-(CLG)-network-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-Hybrid-watershed-Conditional-Linear-Gaussian-(CLG)-network" title="Permalink"></a></h2><p>We simulate <span>$N = 1000$</span> monitoring stations across a watershed with two discrete management variables (<code>RiparianBuffer</code> <span>$\in \{\text{none}, \text{intact}\}$</span>, <code>LandUse</code> <span>$\in \{\text{forest}, \text{agri}\}$</span>) and three continuous ecological measurements (<code>Rainfall</code> in mm, <code>Nitrate</code> in mg/L, and <code>BenthicBiomass</code> in g/m²). Intact riparian buffers halve the nitrate runoff slope from agricultural land while boosting benthic macroinvertebrate biomass.</p><pre><code class="language-julia hljs">using BayesianNetworkLearning
+using LinearAlgebra
+using Plots
+using Random
+using ResilienceCore
+using Statistics
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+rng = Xoshiro(2026)
+N = 1000
+
+land_use = [rand(rng) &lt; 0.55 ? :agri : :forest for _ in 1:N]
+buffer = [lu === :forest ? (rand(rng) &lt; 0.80 ? :intact : :none) :
+          (rand(rng) &lt; 0.35 ? :intact : :none) for lu in land_use]
+rainfall = 80.0 .+ 20.0 .* randn(rng, N)
+
+nitrate = Vector{Float64}(undef, N)
+biomass = Vector{Float64}(undef, N)
+for i in 1:N
+    lu = land_use[i]
+    bf = buffer[i]
+    # Stratum-specific linear-Gaussian nitrate loading
+    if lu === :agri &amp;&amp; bf === :none
+        nitrate[i] = 3.2 + 0.065 * rainfall[i] + 0.70 * randn(rng)
+    elseif lu === :agri &amp;&amp; bf === :intact
+        nitrate[i] = 1.8 + 0.032 * rainfall[i] + 0.55 * randn(rng)
+    elseif lu === :forest &amp;&amp; bf === :none
+        nitrate[i] = 1.2 + 0.020 * rainfall[i] + 0.40 * randn(rng)
+    else
+        nitrate[i] = 0.6 + 0.010 * rainfall[i] + 0.35 * randn(rng)
+    end
+    # Benthic biomass declines with nitrate and benefits from intact riparian shading
+    b0 = bf === :intact ? 18.0 : 12.5
+    biomass[i] = b0 - 1.35 * nitrate[i] + 0.04 * rainfall[i] + 1.10 * randn(rng)
+end
+
+hds = HybridDataset((; LandUse=land_use, RiparianBuffer=buffer, Rainfall=rainfall,
+                     Nitrate=nitrate, BenthicBiomass=biomass);
+                    states=Dict(:LandUse =&gt; [:forest, :agri],
+                                :RiparianBuffer =&gt; [:none, :intact]))
+
+clg_dag = BNGraph([:LandUse, :RiparianBuffer, :Rainfall, :Nitrate, :BenthicBiomass],
+                  [:LandUse =&gt; :RiparianBuffer,
+                   :LandUse =&gt; :Nitrate,
+                   :RiparianBuffer =&gt; :Nitrate,
+                   :Rainfall =&gt; :Nitrate,
+                   :RiparianBuffer =&gt; :BenthicBiomass,
+                   :Rainfall =&gt; :BenthicBiomass,
+                   :Nitrate =&gt; :BenthicBiomass])
+
+clg_fit = fit_clg_bn(clg_dag, hds)
+
+# Inspect learned per-regime nitrate regression parameters
+cn_nit = clg_fit.clg_nodes[:Nitrate]
+clg_rows = []
+for (j, bf) in enumerate(cn_nit.discrete_parent_states[2]),
+    (i, lu) in enumerate(cn_nit.discrete_parent_states[1])
+    cfg = i + (j - 1) * 2
+    push!(clg_rows, [string(lu, &quot; / &quot;, bf), cn_nit.counts[cfg],
+                     cn_nit.intercepts[cfg], cn_nit.coefficients[cfg], cn_nit.sds[cfg]])
+end
+md_table([&quot;Regime (LandUse / Buffer)&quot;, &quot;n&quot;, &quot;Intercept&quot;, &quot;Slope (Rainfall)&quot;, &quot;Residual SD&quot;],
+         clg_rows; digits=3)</code></pre><table><tr><th style="text-align: left">Regime (LandUse / Buffer)</th><th style="text-align: right">n</th><th style="text-align: right">Intercept</th><th style="text-align: right">Slope (Rainfall)</th><th style="text-align: right">Residual SD</th></tr><tr><td style="text-align: left">forest / none</td><td style="text-align: right">85</td><td style="text-align: right">1.217</td><td style="text-align: right">0.019</td><td style="text-align: right">0.402</td></tr><tr><td style="text-align: left">agri / none</td><td style="text-align: right">332</td><td style="text-align: right">3.638</td><td style="text-align: right">0.06</td><td style="text-align: right">0.72</td></tr><tr><td style="text-align: left">forest / intact</td><td style="text-align: right">376</td><td style="text-align: right">0.66</td><td style="text-align: right">0.009</td><td style="text-align: right">0.343</td></tr><tr><td style="text-align: left">agri / intact</td><td style="text-align: right">207</td><td style="text-align: right">1.747</td><td style="text-align: right">0.033</td><td style="text-align: right">0.531</td></tr></table><p>Every stratum’s intercept, rainfall-runoff slope, and residual standard deviation is recovered tightly by <code>fit_clg_bn</code>. Notice that continuous parents are strictly prohibited from entering discrete nodes in a CLG network (enforced by <code>ParameterLearningError</code>).</p><h2 id="Part-2:-Nonparametric-Gaussian-Copula-BN-for-right-skewed-hydrology"><a class="docs-heading-anchor" href="#Part-2:-Nonparametric-Gaussian-Copula-BN-for-right-skewed-hydrology">Part 2: Nonparametric Gaussian Copula BN for right-skewed hydrology</a><a id="Part-2:-Nonparametric-Gaussian-Copula-BN-for-right-skewed-hydrology-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Nonparametric-Gaussian-Copula-BN-for-right-skewed-hydrology" title="Permalink"></a></h2><p>Hydrological variables such as river discharge (<span>$Q$</span>), total phosphorus load (<span>$P$</span>), and chlorophyll-<em>a</em> (<span>$\mathrm{Chl}$</span>) are strictly positive and heavily right-skewed. Fitting a plain linear-Gaussian BN produces unphysical negative tail samples, whereas <code>fit_copula_bn</code> learns the graphical dependency on rank-based van der Waerden normal scores and maps samples back through empirical marginal quantiles.</p><pre><code class="language-julia hljs">rng_c = Xoshiro(707)
+N_c = 800
+z1 = randn(rng_c, N_c)
+z2 = 0.82 .* z1 .+ sqrt(1.0 - 0.82^2) .* randn(rng_c, N_c)
+z3 = 0.76 .* z2 .+ sqrt(1.0 - 0.76^2) .* randn(rng_c, N_c)
+
+# Strongly right-skewed hydrological variables
+discharge = exp.(1.2 .+ 0.85 .* z1)
+phosphorus = exp.(-0.5 .+ 0.95 .* z2)
+chlorophyll = exp.(1.5 .+ 0.90 .* z3)
+
+hydro_ds = ContinuousDataset((; Discharge=discharge, Phosphorus=phosphorus,
+                              Chlorophyll=chlorophyll))
+hydro_dag = BNGraph([:Discharge, :Phosphorus, :Chlorophyll],
+                    [:Discharge =&gt; :Phosphorus, :Phosphorus =&gt; :Chlorophyll])
+
+g_naive = fit_gaussian_bn(hydro_dag, hydro_ds)
+cop_fit = fit_copula_bn(hydro_ds; score_method=:van_der_waerden, learn_method=:hc)
+
+println(&quot;Learned copula DAG SHD vs truth: &quot;,
+        structural_hamming_distance(cop_fit.dag, hydro_dag))
+println(&quot;Implied copula correlation (Q, P) = &quot;, round(copula_correlation(cop_fit)[1, 2]; digits=3),
+        &quot;, (P, Chl) = &quot;, round(copula_correlation(cop_fit)[2, 3]; digits=3))
+
+samp_gauss = sample_gaussian_bn(g_naive, 2000; rng=Xoshiro(11))
+samp_cop = sample_copula_bn(cop_fit, 2000; rng=Xoshiro(11))
+
+p_neg_gauss = mean(samp_gauss.data[:, 3] .&lt; 0.0)
+p_neg_cop = mean(samp_cop.data[:, 3] .&lt; 0.0)
+
+plt_cop = plot(layout=(1, 2), size=(720, 340))
+histogram!(plt_cop[1], chlorophyll; normalize=:pdf, alpha=0.55, bins=35,
+           label=&quot;Observed Chl-a&quot;, xlabel=&quot;Chlorophyll-a (ug/L)&quot;, ylabel=&quot;Density&quot;,
+           title=&quot;Naive Linear-Gaussian BN&quot;)
+histogram!(plt_cop[1], samp_gauss.data[:, 3]; normalize=:pdf, alpha=0.45, bins=35,
+           label=&quot;Gaussian BN sample&quot;)
+vline!(plt_cop[1], [0.0]; linestyle=:dash, color=:crimson, label=&quot;Zero boundary&quot;)
+
+histogram!(plt_cop[2], chlorophyll; normalize=:pdf, alpha=0.55, bins=35,
+           label=&quot;Observed Chl-a&quot;, xlabel=&quot;Chlorophyll-a (ug/L)&quot;, ylabel=&quot;Density&quot;,
+           title=&quot;Gaussian Copula BN&quot;)
+histogram!(plt_cop[2], samp_cop.data[:, 3]; normalize=:pdf, alpha=0.45, bins=35,
+           label=&quot;Copula BN sample&quot;)
+png_figure(plt_cop)</code></pre><pre><code class="nohighlight hljs">Learned copula DAG SHD vs truth: 0
+Implied copula correlation (Q, P) = 0.813, (P, Chl) = 0.776</code></pre><p><img src="../02_ecology_clg_copula_and_missing_data_em_files/figure-commonmark/cell-3-output-2.png" alt/></p><pre><code class="language-julia hljs">md_table([&quot;Model&quot;, &quot;Median Chl-a&quot;, &quot;90th pct Chl-a&quot;, &quot;Fraction &lt; 0 (unphysical)&quot;],
+         [[&quot;Observed data&quot;, median(chlorophyll), quantile(chlorophyll, 0.9), 0.0],
+          [&quot;Linear-Gaussian BN&quot;, median(samp_gauss.data[:, 3]),
+           quantile(samp_gauss.data[:, 3], 0.9), p_neg_gauss],
+          [&quot;Gaussian Copula BN&quot;, median(samp_cop.data[:, 3]),
+           quantile(samp_cop.data[:, 3], 0.9), p_neg_cop]]; digits=3)</code></pre><table><tr><th style="text-align: left">Model</th><th style="text-align: right">Median Chl-a</th><th style="text-align: right">90th pct Chl-a</th><th style="text-align: right">Fraction \&lt; 0 (unphysical)</th></tr><tr><td style="text-align: left">Observed data</td><td style="text-align: right">4.51</td><td style="text-align: right">14.912</td><td style="text-align: right">0.0</td></tr><tr><td style="text-align: left">Linear-Gaussian BN</td><td style="text-align: right">7.071</td><td style="text-align: right">18.817</td><td style="text-align: right">0.201</td></tr><tr><td style="text-align: left">Gaussian Copula BN</td><td style="text-align: right">4.444</td><td style="text-align: right">15.018</td><td style="text-align: right">0.0</td></tr></table><p>While the naive linear-Gaussian BN produces a large fraction of physically impossible negative chlorophyll-<em>a</em> predictions and misses the skewed 90th percentile, the Gaussian Copula BN preserves positivity (<code>0% &lt; 0</code>) and matches both the median and upper tail while learning the exact underlying DAG structure (<code>SHD = 0</code>).</p><h2 id="Part-3:-Recovering-20%-missing-monitoring-records-via-exact-EM"><a class="docs-heading-anchor" href="#Part-3:-Recovering-20%-missing-monitoring-records-via-exact-EM">Part 3: Recovering 20% missing monitoring records via exact EM</a><a id="Part-3:-Recovering-20%-missing-monitoring-records-via-exact-EM-1"></a><a class="docs-heading-anchor-permalink" href="#Part-3:-Recovering-20%-missing-monitoring-records-via-exact-EM" title="Permalink"></a></h2><p>We discretise the watershed monitoring dataset using Hartemink’s (2001) mutual-information-preserving algorithm (<code>:hartemink</code>, 3 bins per continuous variable) and randomly mask <strong>20%</strong> of entries as <code>missing</code> across all five variables. Dropping incomplete rows discards roughly two-thirds of the survey (<code>(1 - 0.2)^5 ≈ 33%</code> complete cases), whereas <code>fit_bn_em</code> retains every partial observation via exact Variable-Elimination E-steps.</p><pre><code class="language-julia hljs">disc_hm = discretize_data(hds; method=:hartemink, n_bins=3, init_bins=9)
+ds_full = disc_hm.dataset
+
+# Mask 20% of entries MCAR (ensuring at least 1 observed variable per row)
+rng_m = Xoshiro(404)
+codes_miss = copy(ds_full.codes)
+for i in 1:size(codes_miss, 1)
+    for j in 1:size(codes_miss, 2)
+        rand(rng_m) &lt; 0.20 &amp;&amp; (codes_miss[i, j] = 0)
+    end
+    all(==(0), view(codes_miss, i, :)) &amp;&amp; (codes_miss[i, 1] = ds_full.codes[i, 1])
+end
+ds_miss = DiscreteDataset(ds_full.names, ds_full.states, codes_miss)
+ds_cc = complete_cases(ds_miss)
+println(&quot;Total rows: &quot;, n_observations(ds_miss),
+        &quot;, complete cases retained by listwise deletion: &quot;, n_observations(ds_cc))
+
+fit_oracle = fit_bn_bayes(clg_dag, ds_full; iss=1.0)
+fit_cc = fit_bn_bayes(clg_dag, ds_cc; iss=1.0)
+fit_em_mle = fit_bn_em(clg_dag, ds_miss; iss=0.0, max_iter=120, tol=1e-9, init=:uniform)
+fit_em_map = fit_bn_em(clg_dag, ds_miss; iss=1.0, max_iter=120, tol=1e-9, init=:uniform)
+
+# Verify strict log-likelihood monotonicity under MLE-EM
+min_step = minimum(diff(fit_em_mle.em_history))
+println(&quot;MLE-EM converged in &quot;, length(fit_em_mle.em_history),
+        &quot; iterations; min ΔlogLik = &quot;, round(min_step; sigdigits=3))
+
+# Evaluate full-data log-likelihood and marginal TV error relative to complete-data oracle
+ll_oracle = bn_loglikelihood(fit_oracle, ds_full)
+ll_cc = bn_loglikelihood(fit_cc, ds_full)
+ll_em = bn_loglikelihood(fit_em_map, ds_full)
+tv_cc = mean(0.5 * sum(abs.(bn_marginal(fit_cc, nm) .- bn_marginal(fit_oracle, nm)))
+             for nm in clg_dag.names)
+tv_em = mean(0.5 * sum(abs.(bn_marginal(fit_em_map, nm) .- bn_marginal(fit_oracle, nm)))
+             for nm in clg_dag.names)
+
+plt_em = plot(1:length(fit_em_mle.em_history), fit_em_mle.em_history;
+              marker=:circle, markersize=3, xlabel=&quot;EM iteration&quot;,
+              ylabel=&quot;Observed-data log-likelihood&quot;,
+              title=&quot;Monotonic EM convergence under 20% missing monitoring entries&quot;,
+              label=&quot;Observed log-likelihood (MLE-EM)&quot;)
+png_figure(plt_em)</code></pre><pre><code class="nohighlight hljs">Total rows: 1000, complete cases retained by listwise deletion: 325
+MLE-EM converged in 36 iterations; min ΔlogLik = 2.22e-6</code></pre><p><img src="../02_ecology_clg_copula_and_missing_data_em_files/figure-commonmark/cell-5-output-2.png" alt/></p><pre><code class="language-julia hljs">md_table([&quot;Estimator (iss = 1.0)&quot;, &quot;Rows used&quot;, &quot;Full-data logLik&quot;, &quot;Gap vs oracle&quot;,
+          &quot;Mean marginal TV vs oracle&quot;],
+         [[&quot;Complete-data oracle&quot;, n_observations(ds_full), ll_oracle, 0.0, 0.0],
+          [&quot;Dirichlet MAP-EM (all partial rows)&quot;, n_observations(ds_miss), ll_em,
+           ll_oracle - ll_em, tv_em],
+          [&quot;Complete-case deletion&quot;, n_observations(ds_cc), ll_cc,
+           ll_oracle - ll_cc, tv_cc]]; digits=4)</code></pre><table><tr><th style="text-align: left">Estimator (iss = 1.0)</th><th style="text-align: right">Rows used</th><th style="text-align: right">Full-data logLik</th><th style="text-align: right">Gap vs oracle</th><th style="text-align: right">Mean marginal TV vs oracle</th></tr><tr><td style="text-align: left">Complete-data oracle</td><td style="text-align: right">1000</td><td style="text-align: right">-2773.5653</td><td style="text-align: right">0.0</td><td style="text-align: right">0.0</td></tr><tr><td style="text-align: left">Dirichlet MAP-EM (all partial rows)</td><td style="text-align: right">1000</td><td style="text-align: right">-2783.8375</td><td style="text-align: right">10.2722</td><td style="text-align: right">0.0034</td></tr><tr><td style="text-align: left">Complete-case deletion</td><td style="text-align: right">325</td><td style="text-align: right">-2789.9324</td><td style="text-align: right">16.3671</td><td style="text-align: right">0.0203</td></tr></table><p>By retaining all <code>1000</code> partially observed records rather than discarding the <code>675</code> rows containing at least one missing sensor entry, <code>fit_bn_em</code> cuts both the held-out log-likelihood loss and marginal total-variation error dramatically relative to listwise deletion while converging monotonically in every iteration.</p><h2 id="Part-4:-Quantifying-discretisation-loss-via-ResilienceCore.coarsening_bound"><a class="docs-heading-anchor" href="#Part-4:-Quantifying-discretisation-loss-via-ResilienceCore.coarsening_bound">Part 4: Quantifying discretisation loss via <code>ResilienceCore.coarsening_bound</code></a><a id="Part-4:-Quantifying-discretisation-loss-via-ResilienceCore.coarsening_bound-1"></a><a class="docs-heading-anchor-permalink" href="#Part-4:-Quantifying-discretisation-loss-via-ResilienceCore.coarsening_bound" title="Permalink"></a></h2><p>How much fidelity is lost when replacing the continuous-hybrid <code>CLGBNFit</code> with a discretised <code>DiscreteBNFit</code>? Using <code>ResilienceCore.coarsening_bound</code> (<code>discretization_coarsening_bound</code>), we compare <code>:equal_width</code>, <code>:equal_frequency</code>, and <code>:hartemink</code> across bin counts <span>$K \in \{2, 3, 4\}$</span> and verify Pinsker’s inequality <span>$\mathrm{TV}(P, Q) \le \sqrt{\frac{1}{2} D_{\mathrm{KL}}(P \| Q)}$</span>.</p><pre><code class="language-julia hljs">cb_rows = []
+tv_ef = Float64[]
+tv_hm = Float64[]
+bins_grid = [2, 3, 4]
+
+for k in bins_grid
+    for (mlbl, meth) in [(&quot;Equal-width&quot;, :equal_width),
+                         (&quot;Equal-frequency&quot;, :equal_frequency),
+                         (&quot;Hartemink (MI)&quot;, :hartemink)]
+        dr = discretize_data(hds; method=meth, n_bins=k, init_bins=max(3 * k, 9))
+        dfit = fit_bn_bayes(clg_dag, dr.dataset; iss=1.0)
+        cb = discretization_coarsening_bound(clg_fit, dfit, dr; metric=:tv, n_mc=12_000,
+                                             rng=Xoshiro(808))
+        push!(cb_rows, [mlbl, k, cb.witness[:tv_distance], cb.witness[:kl_divergence],
+                        cb.witness[:pinsker_bound], cb.witness[:marginal_tv][:BenthicBiomass]])
+        meth === :equal_frequency &amp;&amp; push!(tv_ef, cb.witness[:tv_distance])
+        meth === :hartemink &amp;&amp; push!(tv_hm, cb.witness[:tv_distance])
+    end
+end
+
+md_table([&quot;Discretisation&quot;, &quot;Bins K&quot;, &quot;Joint TV&quot;, &quot;Joint KL (nats)&quot;, &quot;Pinsker bound&quot;,
+          &quot;Biomass marginal TV&quot;], cb_rows; digits=4)</code></pre><table><tr><th style="text-align: left">Discretisation</th><th style="text-align: right">Bins K</th><th style="text-align: right">Joint TV</th><th style="text-align: right">Joint KL (nats)</th><th style="text-align: right">Pinsker bound</th><th style="text-align: right">Biomass marginal TV</th></tr><tr><td style="text-align: left">Equal-width</td><td style="text-align: right">2</td><td style="text-align: right">0.0219</td><td style="text-align: right">0.013</td><td style="text-align: right">0.0806</td><td style="text-align: right">0.0059</td></tr><tr><td style="text-align: left">Equal-frequency</td><td style="text-align: right">2</td><td style="text-align: right">0.0335</td><td style="text-align: right">0.0153</td><td style="text-align: right">0.0875</td><td style="text-align: right">0.006</td></tr><tr><td style="text-align: left">Hartemink (MI)</td><td style="text-align: right">2</td><td style="text-align: right">0.0241</td><td style="text-align: right">0.0182</td><td style="text-align: right">0.0953</td><td style="text-align: right">0.0059</td></tr><tr><td style="text-align: left">Equal-width</td><td style="text-align: right">3</td><td style="text-align: right">0.0924</td><td style="text-align: right">0.0883</td><td style="text-align: right">0.2101</td><td style="text-align: right">0.0066</td></tr><tr><td style="text-align: left">Equal-frequency</td><td style="text-align: right">3</td><td style="text-align: right">0.0927</td><td style="text-align: right">0.0875</td><td style="text-align: right">0.2092</td><td style="text-align: right">0.0053</td></tr><tr><td style="text-align: left">Hartemink (MI)</td><td style="text-align: right">3</td><td style="text-align: right">0.0904</td><td style="text-align: right">0.0871</td><td style="text-align: right">0.2087</td><td style="text-align: right">0.0065</td></tr><tr><td style="text-align: left">Equal-width</td><td style="text-align: right">4</td><td style="text-align: right">0.0703</td><td style="text-align: right">0.0767</td><td style="text-align: right">0.1959</td><td style="text-align: right">0.0071</td></tr><tr><td style="text-align: left">Equal-frequency</td><td style="text-align: right">4</td><td style="text-align: right">0.0732</td><td style="text-align: right">0.0398</td><td style="text-align: right">0.1411</td><td style="text-align: right">0.0132</td></tr><tr><td style="text-align: left">Hartemink (MI)</td><td style="text-align: right">4</td><td style="text-align: right">0.0953</td><td style="text-align: right">0.0943</td><td style="text-align: right">0.2172</td><td style="text-align: right">0.0075</td></tr></table><pre><code class="language-julia hljs"># Also inspect the full ResilienceCore derivation ledger for the hybrid CLG model
+led_clg = derivation_ledger(clg_fit; name=:watershed_clg_bn)
+led_disc = derivation_ledger(disc_hm; name=:watershed_hartemink_disc)
+println(&quot;CLG ledger: &quot;, led_clg, &quot; | Discretisation ledger: &quot;, led_disc)</code></pre><pre><code class="nohighlight hljs">CLG ledger: ModelLedger(:watershed_clg_bn, 1 event) | Discretisation ledger: ModelLedger(:watershed_hartemink_disc, 1 event)</code></pre><p>Every <code>CoarseningBound</code> obeys <span>$\mathrm{TV} \le \sqrt{\frac{1}{2} D_{\mathrm{KL}}}$</span> strictly and records the complete bin-cutpoint and per-variable marginal discrepancy witness for downstream decision-fidelity auditing.</p></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../01_ecology_asia_and_river_water_quality_bn/">« Discrete structure learning, equivalence classes, and estuarine water-quality Bayesian networks (Lauritzen &amp; Spiegelhalter 1988; Borsuk et al. 2004; Marcot et al. 2006)</a><a class="docs-footer-nextpage" href="../03_ecology_credal_bn_conservation_decisions/">Imprecise Dirichlet Credal Bayesian networks for small-sample conservation decisions (Walley 1996; Zaffalon 2002; Marcot et al. 2006) »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Monday 30 November 2026 13:43">Monday 30 November 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
