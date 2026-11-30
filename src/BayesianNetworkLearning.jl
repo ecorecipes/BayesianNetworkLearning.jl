@@ -41,8 +41,6 @@ Provides:
   `DecisionAnalysis` ([`to_credal_set`](@ref), [`credal_marginal_set`](@ref)), and
   `ResilienceCore` (`derivation_events`, `derivation_ledger`, `coarsening_bound`,
   [`discretization_coarsening_bound`](@ref)).
-
-Strictly Catlab-free core (ADR 0009).
 """
 module BayesianNetworkLearning
 
@@ -60,7 +58,7 @@ using Statistics: cor, mean, std
 using StatsBase: tiedrank
 using Tables: Tables
 
-# Exceptions (ADR 0013)
+# Exceptions
 export BNLearningError, StructureLearningError, ParameterLearningError,
        MissingBNLearningExtensionError
 

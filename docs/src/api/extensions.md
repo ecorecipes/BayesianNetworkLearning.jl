@@ -23,7 +23,7 @@ credal_marginal_set
 discretization_coarsening_bound
 ```
 
-## Typed Exception Hierarchy (ADR 0013)
+## Typed Exception Hierarchy
 
 ```@docs
 BNLearningError

@@ -46,7 +46,7 @@ This vignette demonstrates the end-to-end discrete workflow in
 3.  Exporting the learned discrete network live into
     **`BayesianNetworks.jl`** (`to_bayes_model` for passive observation
     and Pearl `do`-interventions), exact rational **`FiniteKernels.jl`**
-    stochastic morphisms (`bn_to_finite_kernels(...; exact=true)`), and
+    stochastic kernels (`bn_to_finite_kernels(...; exact=true)`), and
     **`ResilienceCore.jl`** provenance ledgers (`derivation_ledger`).
 
 ## Part 1: Lauritzen & Spiegelhalter (1988) Asia benchmark
@@ -315,7 +315,7 @@ directly into:
     (`do(LandUse = forest)` versus passive observation),
 2.  **`FiniteKernels.FiniteKernel{Rational{Int}}`** via
     `bn_to_finite_kernels(...; exact=true)` for exact rational
-    **FinStoch** kernel algebra, and
+    stochastic kernel computations, and
 3.  **`ResilienceCore.ModelLedger`** via `derivation_ledger` to record
     structure-learning and parameterisation provenance.
 
@@ -338,7 +338,7 @@ p_do_wet_forest = vec(BayesianNetworks.marginal(
 p_bnl = bn_marginal(eco_fit, :FishHealth)
 println("Max |P_BayesianNetworks - P_BNL| = ", maximum(abs.(p_base .- p_bnl)))
 
-# 2. Lift into exact rational FiniteKernels morphisms
+# 2. Convert into exact rational FiniteKernels stochastic kernels
 exact_kernels = bn_to_finite_kernels(eco_fit; exact=true)
 k_fish = exact_kernels[:FishHealth]
 println("Exact rational FishHealth kernel eltype: ", eltype(k_fish),

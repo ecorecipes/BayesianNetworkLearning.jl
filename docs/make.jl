@@ -22,8 +22,7 @@ function tutorial_pages()
     end
 end
 
-reference = Any["Categorical Blueprint" => "categorical.md",
-                "API Reference" => ["Datasets, discretisation and DAG primitives" => "api/data_and_dag.md",
+reference = Any["API Reference" => ["Datasets, discretisation and DAG primitives" => "api/data_and_dag.md",
                                     "Network scoring and structure learning" => "api/scoring_and_structure.md",
                                     "Parameter learning, continuous/hybrid and credal BNs" => "api/parameters_continuous_credal.md",
                                     "Ecosystem interfaces, extensions and exceptions" => "api/extensions.md"]]

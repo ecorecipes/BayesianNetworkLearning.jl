@@ -43,10 +43,6 @@ Julia 1.13 for the `ecorecipes` ecosystem.
   - `ResilienceCore`: `derivation_events`, `derivation_ledger`, and
     [`discretization_coarsening_bound`](@ref) (`coarsening_bound`).
 
-See the [Categorical Blueprint](categorical.md) for the algebraic laws linking learned
-networks to the Markov categories **FinStoch** and **Gauss**, Dirichlet monoid actions,
-and lax-monoidal credal bounds.
-
 ## Quick Start
 
 ```jldoctest

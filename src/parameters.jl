@@ -1,5 +1,5 @@
 # Discrete Bayesian network parameter learning (MLE, Dirichlet-conjugate Bayes with
-# sequential monoid updating, and exact Variable-Elimination EM for incomplete/latent data),
+# sequential conjugate updating, and exact Variable-Elimination EM for incomplete/latent data),
 # exact marginal/conditional inference, prediction, and topological forward sampling.
 
 # ==============================================================================
@@ -527,9 +527,9 @@ end
 Perform exact sequential Dirichlet-conjugate updating of a Bayesian [`DiscreteBNFit`](@ref)
 with additional complete observations `new_data`.
 
-Satisfies the Dirichlet monoid-action law: updating sequentially on `D1` then `D2` yields
-the exact same posterior CPTs as calling [`fit_bn_bayes`](@ref) once on the concatenated
-dataset `vcat(D1, D2)`.
+Because Dirichlet sufficient statistics accumulate additively, updating sequentially on
+`D1` then `D2` yields the exact same posterior CPTs as calling [`fit_bn_bayes`](@ref) once
+on the concatenated dataset `vcat(D1, D2)`.
 """
 function update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset)
     new_data.has_missing &&

@@ -232,8 +232,8 @@ end
 """
     cpt_to_finite_kernel(cpt::DiscreteCPT; exact = false)
 
-Lift a learned [`DiscreteCPT`](@ref) into a `FiniteKernels.FiniteKernel` morphism in
-**FinStoch**. When `exact = true` and exact integer counts are present, constructs an
+Convert a learned [`DiscreteCPT`](@ref) into a `FiniteKernels.FiniteKernel` stochastic
+transition kernel. When `exact = true` and exact integer counts are present, constructs an
 exact `FiniteKernel{Rational{Int}}` from empirical/Dirichlet counts.
 
 Requires `using FiniteKernels` (extension `BayesianNetworkLearningFiniteKernelsExt`).
