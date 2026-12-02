@@ -11,8 +11,10 @@ const _HYBRID_SCORES = (:loglik_cg, :aic_cg, :bic_cg)
 # 1. Discrete Local Scoring
 # ==============================================================================
 
-function _discrete_local_score(node_idx::Int, parent_idxs::Vector{Int},
-                               data::DiscreteDataset, score::Symbol, iss::Float64)
+function _discrete_local_score(
+        node_idx::Int, parent_idxs::Vector{Int},
+        data::DiscreteDataset, score::Symbol, iss::Float64
+    )
     data.has_missing &&
         throw(ParameterLearningError("closed-form discrete scoring requires complete data; use complete_cases(data) or fit_bn_em"))
     score in _DISCRETE_SCORES ||
@@ -53,7 +55,7 @@ function _discrete_local_score(node_idx::Int, parent_idxs::Vector{Int},
         return _score_from_dense_counts(counts, row_totals, q, r, n, score, iss)
     else
         # Sparse tuple-keyed contingency table when q is huge
-        sp_counts = Dict{Vector{Int},Vector{Int}}()
+        sp_counts = Dict{Vector{Int}, Vector{Int}}()
         key_buf = Vector{Int}(undef, np)
         @inbounds for i in 1:n
             for k in 1:np
@@ -70,8 +72,10 @@ function _discrete_local_score(node_idx::Int, parent_idxs::Vector{Int},
     end
 end
 
-function _score_from_dense_counts(counts::Matrix{Int}, row_totals::Vector{Int},
-                                  q::Int, r::Int, n::Int, score::Symbol, iss::Float64)
+function _score_from_dense_counts(
+        counts::Matrix{Int}, row_totals::Vector{Int},
+        q::Int, r::Int, n::Int, score::Symbol, iss::Float64
+    )
     if score === :loglik || score === :aic || score === :bic
         ll = 0.0
         @inbounds for j in 1:q
@@ -125,8 +129,10 @@ function _score_from_dense_counts(counts::Matrix{Int}, row_totals::Vector{Int},
     end
 end
 
-function _score_from_sparse_counts(sp_counts::Dict{Vector{Int},Vector{Int}},
-                                   q::Int, r::Int, n::Int, score::Symbol, iss::Float64)
+function _score_from_sparse_counts(
+        sp_counts::Dict{Vector{Int}, Vector{Int}},
+        q::Int, r::Int, n::Int, score::Symbol, iss::Float64
+    )
     if score === :loglik || score === :aic || score === :bic
         ll = 0.0
         for vec in values(sp_counts)
@@ -198,7 +204,7 @@ function _build_bge_cache(data::ContinuousDataset, iss_mu::Float64, iss_w::Float
     (isfinite(iss_w) && iss_w > n + 1) ||
         throw(ArgumentError("BGe iss_w must be > n_vars + 1 ($(n + 1)), got $iss_w"))
     t_val = iss_mu * (iss_w - n - 1.0) / (iss_mu + 1.0)
-    mu = vec(mean(data.data; dims=1))
+    mu = vec(mean(data.data; dims = 1))
     Xc = data.data .- mu'
     R = Xc' * Xc
     @inbounds for i in 1:n
@@ -212,7 +218,7 @@ function _logdet_spd(M::AbstractMatrix{Float64})
     if size(M, 1) == 1
         return log(M[1, 1])
     end
-    F = cholesky(Symmetric(M); check=false)
+    F = cholesky(Symmetric(M); check = false)
     if issuccess(F)
         s = 0.0
         @inbounds for i in axes(F.U, 1)
@@ -242,12 +248,12 @@ function _bge_local_score(node_idx::Int, parent_idxs::Vector{Int}, cache::_BGeCa
 
     # Exact Kuipers, Moffa & Heckerman (2014) Annals of Statistics Eq. (17)/(23)
     return 0.5 * log(a_mu / (N + a_mu)) - 0.5 * N * log(pi) +
-           loggamma(0.5 * (N + a_w - n + l + 1.0)) -
-           loggamma(0.5 * (a_w - n + l + 1.0)) +
-           0.5 * (a_w - n + l + 1.0) * logdet_T_W -
-           0.5 * (a_w - n + l) * logdet_T_Y -
-           0.5 * (N + a_w - n + l + 1.0) * logdet_R_W +
-           0.5 * (N + a_w - n + l) * logdet_R_Y
+        loggamma(0.5 * (N + a_w - n + l + 1.0)) -
+        loggamma(0.5 * (a_w - n + l + 1.0)) +
+        0.5 * (a_w - n + l + 1.0) * logdet_T_W -
+        0.5 * (a_w - n + l) * logdet_T_Y -
+        0.5 * (N + a_w - n + l + 1.0) * logdet_R_W +
+        0.5 * (N + a_w - n + l) * logdet_R_Y
 end
 
 function _ols_rss(y::AbstractVector{Float64}, X_parents::AbstractMatrix{Float64})
@@ -283,10 +289,12 @@ function _ols_rss(y::AbstractVector{Float64}, X_parents::AbstractMatrix{Float64}
     return rss, beta[1], beta[2:(l + 1)]
 end
 
-function _gaussian_local_score(node_idx::Int, parent_idxs::Vector{Int},
-                               data::ContinuousDataset, score::Symbol,
-                               iss_mu::Float64, iss_w::Float64, variance::Symbol;
-                               bge_cache::Union{Nothing,_BGeCache}=nothing)
+function _gaussian_local_score(
+        node_idx::Int, parent_idxs::Vector{Int},
+        data::ContinuousDataset, score::Symbol,
+        iss_mu::Float64, iss_w::Float64, variance::Symbol;
+        bge_cache::Union{Nothing, _BGeCache} = nothing
+    )
     data.has_missing &&
         throw(ParameterLearningError("closed-form Gaussian scoring requires complete data; use complete_cases(data)"))
     score in _GAUSSIAN_SCORES ||
@@ -319,8 +327,10 @@ end
 # 3. Hybrid CLG Local Scoring (:loglik_cg, :aic_cg, :bic_cg)
 # ==============================================================================
 
-function _hybrid_local_score(node_idx::Int, parent_idxs::Vector{Int},
-                             data::HybridDataset, score::Symbol, variance::Symbol)
+function _hybrid_local_score(
+        node_idx::Int, parent_idxs::Vector{Int},
+        data::HybridDataset, score::Symbol, variance::Symbol
+    )
     data.has_missing &&
         throw(ParameterLearningError("closed-form CLG scoring requires complete data; use complete_cases(data)"))
     score in _HYBRID_SCORES ||
@@ -336,16 +346,22 @@ function _hybrid_local_score(node_idx::Int, parent_idxs::Vector{Int},
         # Build tiny temporary DiscreteDataset slice on (parent_idxs..., node_idx)
         sub_idxs = vcat(parent_idxs, [node_idx])
         sub_names = Symbol[data.names[j] for j in sub_idxs]
-        sub_states = Vector{Vector{Symbol}}([data.discrete_states[data.names[j]]
-                                             for j in sub_idxs])
+        sub_states = Vector{Vector{Symbol}}(
+            [
+                data.discrete_states[data.names[j]]
+                    for j in sub_idxs
+            ]
+        )
         sub_codes = Matrix{Int}(undef, n, length(sub_idxs))
         for (col_k, j) in enumerate(sub_idxs)
             sub_codes[:, col_k] = data.discrete_codes[data.names[j]]
         end
         sub_ds = DiscreteDataset(sub_names, sub_states, sub_codes)
         d_score = score === :loglik_cg ? :loglik : (score === :aic_cg ? :aic : :bic)
-        return _discrete_local_score(length(sub_idxs), collect(1:length(parent_idxs)),
-                                     sub_ds, d_score, 1.0)
+        return _discrete_local_score(
+            length(sub_idxs), collect(1:length(parent_idxs)),
+            sub_ds, d_score, 1.0
+        )
     else
         d_parents = Int[p for p in parent_idxs if data.is_discrete[p]]
         c_parents = Int[p for p in parent_idxs if !data.is_discrete[p]]
@@ -428,9 +444,11 @@ Supported scores:
   with `iss_mu = 1.0` and `iss_w = n_variables(data) + 2`).
 - [`HybridDataset`](@ref): `:loglik_cg`, `:aic_cg`, and `:bic_cg` (default).
 """
-function local_score(node, parent_nodes, data::DiscreteDataset;
-                     score::Symbol=:auto, iss::Real=1.0,
-                     iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function local_score(
+        node, parent_nodes, data::DiscreteDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = (iss_mu, iss_w, variance)
     sc = score === :auto ? _default_score(data) : score
     n_idx = _var_index(data, node)
@@ -440,9 +458,11 @@ function local_score(node, parent_nodes, data::DiscreteDataset;
     return _discrete_local_score(n_idx, p_idxs, data, sc, Float64(iss))
 end
 
-function local_score(node, parent_nodes, data::ContinuousDataset;
-                     score::Symbol=:auto, iss::Real=1.0,
-                     iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function local_score(
+        node, parent_nodes, data::ContinuousDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = iss
     sc = score === :auto ? _default_score(data) : score
     n_idx = _var_index(data, node)
@@ -453,9 +473,11 @@ function local_score(node, parent_nodes, data::ContinuousDataset;
     return _gaussian_local_score(n_idx, p_idxs, data, sc, Float64(iss_mu), aw, variance)
 end
 
-function local_score(node, parent_nodes, data::HybridDataset;
-                     score::Symbol=:auto, iss::Real=1.0,
-                     iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function local_score(
+        node, parent_nodes, data::HybridDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = (iss, iss_mu, iss_w)
     sc = score === :auto ? _default_score(data) : score
     n_idx = _var_index(data, node)
@@ -477,24 +499,30 @@ All scores (`:bic`, `:aic`, `:bdeu`, `:k2`, `:loglik`, `:bic_g`, `:aic_g`, `:log
 `bnlearn::score` conventions. `:bdeu`, `:bic`, `:loglik`, `:bic_g`, `:loglik_g`, and `:bge`
 are strictly **score-equivalent** across Markov equivalence classes (`cpdag(G1) == cpdag(G2)`).
 """
-function bn_score(dag::BNGraph, data::DiscreteDataset;
-                  score::Symbol=:auto, iss::Real=1.0,
-                  iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function bn_score(
+        dag::BNGraph, data::DiscreteDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = (iss_mu, iss_w, variance)
     sc = score === :auto ? _default_score(data) : score
     total = 0.0
     for nm in dag.names
         pa = parents(dag, nm)
-        total += _discrete_local_score(_var_index(data, nm),
-                                       Int[_var_index(data, p) for p in pa],
-                                       data, sc, Float64(iss))
+        total += _discrete_local_score(
+            _var_index(data, nm),
+            Int[_var_index(data, p) for p in pa],
+            data, sc, Float64(iss)
+        )
     end
     return total
 end
 
-function bn_score(dag::BNGraph, data::ContinuousDataset;
-                  score::Symbol=:auto, iss::Real=1.0,
-                  iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function bn_score(
+        dag::BNGraph, data::ContinuousDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = iss
     sc = score === :auto ? _default_score(data) : score
     aw = iss_w === nothing ? Float64(n_variables(data) + 2) : Float64(iss_w)
@@ -502,25 +530,31 @@ function bn_score(dag::BNGraph, data::ContinuousDataset;
     total = 0.0
     for nm in dag.names
         pa = parents(dag, nm)
-        total += _gaussian_local_score(_var_index(data, nm),
-                                       Int[_var_index(data, p) for p in pa],
-                                       data, sc, Float64(iss_mu), aw, variance;
-                                       bge_cache=cache)
+        total += _gaussian_local_score(
+            _var_index(data, nm),
+            Int[_var_index(data, p) for p in pa],
+            data, sc, Float64(iss_mu), aw, variance;
+            bge_cache = cache
+        )
     end
     return total
 end
 
-function bn_score(dag::BNGraph, data::HybridDataset;
-                  score::Symbol=:auto, iss::Real=1.0,
-                  iss_mu::Real=1.0, iss_w=nothing, variance::Symbol=:unbiased)
+function bn_score(
+        dag::BNGraph, data::HybridDataset;
+        score::Symbol = :auto, iss::Real = 1.0,
+        iss_mu::Real = 1.0, iss_w = nothing, variance::Symbol = :unbiased
+    )
     _ = (iss, iss_mu, iss_w)
     sc = score === :auto ? _default_score(data) : score
     total = 0.0
     for nm in dag.names
         pa = parents(dag, nm)
-        total += _hybrid_local_score(_var_index(data, nm),
-                                     Int[_var_index(data, p) for p in pa],
-                                     data, sc, variance)
+        total += _hybrid_local_score(
+            _var_index(data, nm),
+            Int[_var_index(data, p) for p in pa],
+            data, sc, variance
+        )
     end
     return total
 end

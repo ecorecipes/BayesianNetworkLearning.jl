@@ -30,7 +30,7 @@ struct CredalCPT
     lower::Array{Float64}
     upper::Array{Float64}
     counts::Array{Float64}
-    exact_counts::Union{Nothing,Array{Int}}
+    exact_counts::Union{Nothing, Array{Int}}
     s::Float64
 end
 
@@ -42,10 +42,10 @@ imprecision parameter `s > 0`.
 """
 struct CredalBNFit
     dag::BNGraph
-    cpts::Dict{Symbol,CredalCPT}
+    cpts::Dict{Symbol, CredalCPT}
     s::Float64
     n_obs::Int
-    structure_metadata::Dict{Symbol,Any}
+    structure_metadata::Dict{Symbol, Any}
 end
 
 """
@@ -63,7 +63,7 @@ struct CredalMarginalResult
     lower::Vector{Float64}
     upper::Vector{Float64}
     vertices::Vector{Vector{Float64}}
-    evidence::Dict{Symbol,Symbol}
+    evidence::Dict{Symbol, Symbol}
     s::Float64
     exact::Bool
     n_evaluations::Int
@@ -88,15 +88,17 @@ When ``N_\\pi = 0`` (unseen parent configuration), the interval widens automatic
 vacuous ignorance ``[0, 1]``. Accepts either a [`BNGraph`](@ref) or a
 [`StructureLearningResult`](@ref).
 """
-function fit_credal_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
-                       data::DiscreteDataset; s::Real=1.0)
+function fit_credal_bn(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::DiscreteDataset; s::Real = 1.0
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_credal_bn requires complete data; use complete_cases(data)"))
     s_f = Float64(s)
     (isfinite(s_f) && s_f > 0.0) ||
         throw(ArgumentError("IDM imprecision parameter `s` must be finite and > 0, got $s"))
     dag, smeta = _extract_dag_and_meta(dag_or_res)
-    cpts = Dict{Symbol,CredalCPT}()
+    cpts = Dict{Symbol, CredalCPT}()
 
     for nm in dag.names
         ni = _var_index(data, nm)
@@ -166,9 +168,11 @@ For an Imprecise Dirichlet Model [`CredalCPT`](@ref) slice with `exact = true` (
 `s` is representable as an exact rational), returns exact `Vector{Vector{Rational{Int}}}`
 vertices.
 """
-function credal_extreme_points(lower::AbstractVector{<:Real},
-                               upper::AbstractVector{<:Real};
-                               tol::Real=1e-12)
+function credal_extreme_points(
+        lower::AbstractVector{<:Real},
+        upper::AbstractVector{<:Real};
+        tol::Real = 1.0e-12
+    )
     r = length(lower)
     r >= 1 || throw(ArgumentError("probability interval vector must be non-empty"))
     length(upper) == r ||
@@ -245,7 +249,7 @@ function credal_extreme_points(lower::AbstractVector{<:Real},
             end
         end
     end
-    uniq = _dedup_vertices(pts, max(tol_f * 10.0, 1e-11))
+    uniq = _dedup_vertices(pts, max(tol_f * 10.0, 1.0e-11))
     isempty(uniq) &&
         throw(ParameterLearningError("no feasible probability vertices found for intervals"))
     return uniq
@@ -273,15 +277,19 @@ function _resolve_parent_config_index(cpt::CredalCPT, parent_config)
         for (k, pnm) in enumerate(cpt.parents)
             haskey(parent_config, pnm) ||
                 throw(ArgumentError("parent_config missing parent :$pnm for :$(cpt.node)"))
-            vals[k] = _resolve_parent_state_idx(cpt.parent_states[k],
-                                                getproperty(parent_config, pnm), pnm)
+            vals[k] = _resolve_parent_state_idx(
+                cpt.parent_states[k],
+                getproperty(parent_config, pnm), pnm
+            )
         end
     else
         length(parent_config) == np ||
             throw(ArgumentError("expected $np parent states for :$(cpt.node) (parents: $(cpt.parents)), got $(length(parent_config))"))
         for k in 1:np
-            vals[k] = _resolve_parent_state_idx(cpt.parent_states[k], parent_config[k],
-                                                cpt.parents[k])
+            vals[k] = _resolve_parent_state_idx(
+                cpt.parent_states[k], parent_config[k],
+                cpt.parents[k]
+            )
         end
     end
 
@@ -308,29 +316,37 @@ function _resolve_parent_state_idx(st_list::Vector{Symbol}, v, pnm::Symbol)
     return idx
 end
 
-function credal_extreme_points(cpt::CredalCPT, parent_config=(); exact::Bool=false)
+function credal_extreme_points(cpt::CredalCPT, parent_config = (); exact::Bool = false)
     cfg = _resolve_parent_config_index(cpt, parent_config)
     r = length(cpt.states)
     q = div(length(cpt.lower), r)
     if exact
         cpt.exact_counts === nothing &&
             throw(ParameterLearningError("exact rational vertices require integer counts"))
-        s_rat = rationalize(Int, cpt.s; tol=1e-12)
+        s_rat = rationalize(Int, cpt.s; tol = 1.0e-12)
         cnts = Int[cpt.exact_counts[cfg + (k - 1) * q] for k in 1:r]
         n_pi = sum(cnts)
         denom = n_pi + s_rat
         # Exact IDM vertices: put all s mass on each state m = 1..r
-        return Vector{Vector{Rational{Int}}}([Rational{Int}[(cnts[k] + (k == m ? s_rat : 0)) //
-                                                            denom for k in 1:r]
-                                              for m in 1:r])
+        return Vector{Vector{Rational{Int}}}(
+            [
+                Rational{Int}[
+                    (cnts[k] + (k == m ? s_rat : 0)) //
+                        denom for k in 1:r
+                ]
+                    for m in 1:r
+            ]
+        )
     end
     lo = Float64[cpt.lower[cfg + (k - 1) * q] for k in 1:r]
     hi = Float64[cpt.upper[cfg + (k - 1) * q] for k in 1:r]
     return credal_extreme_points(lo, hi)
 end
 
-function credal_extreme_points(cbn::CredalBNFit, node::Symbol, parent_config=();
-                               exact::Bool=false)
+function credal_extreme_points(
+        cbn::CredalBNFit, node::Symbol, parent_config = ();
+        exact::Bool = false
+    )
     haskey(cbn.cpts, node) ||
         throw(ArgumentError("unknown node :$node in CredalBNFit (available: $(cbn.dag.names))"))
     return credal_extreme_points(cbn.cpts[node], parent_config; exact)
@@ -358,17 +374,19 @@ slices is at most `max_combinations`, every extreme combination is evaluated **e
 (`exact == true`). Otherwise, seeded multi-start coordinate search over local extreme
 points finds tight inner bounds (`exact == false`).
 """
-function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
-                                evidence::AbstractDict=Dict{Symbol,Symbol}(),
-                                max_combinations::Int=100_000,
-                                n_restarts::Int=32,
-                                rng::AbstractRNG=Xoshiro(1))
+function credal_marginal_bounds(
+        cbn::CredalBNFit, query::Symbol;
+        evidence::AbstractDict = Dict{Symbol, Symbol}(),
+        max_combinations::Int = 100_000,
+        n_restarts::Int = 32,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     dag = cbn.dag
     q_idx = _node_idx(dag, query)
     n = length(dag.names)
 
-    ev_sym = Dict{Symbol,Symbol}()
-    ev_int = Dict{Int,Int}()
+    ev_sym = Dict{Symbol, Symbol}()
+    ev_int = Dict{Int, Int}()
     for (k, v) in pairs(evidence)
         ks = Symbol(k)
         ni = _node_idx(dag, ks)
@@ -388,8 +406,10 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
     if haskey(ev_int, q_idx)
         p = zeros(Float64, r_q)
         p[ev_int[q_idx]] = 1.0
-        return CredalMarginalResult(query, q_states, copy(p), copy(p),
-                                    Vector{Vector{Float64}}([p]), ev_sym, cbn.s, true, 1)
+        return CredalMarginalResult(
+            query, q_states, copy(p), copy(p),
+            Vector{Vector{Float64}}([p]), ev_sym, cbn.s, true, 1
+        )
     end
 
     # Prune barren nodes: keep only ancestors of {query} ∪ keys(evidence)
@@ -398,7 +418,7 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
         push!(target_set, k)
     end
     active_nodes = _ancestor_indices(dag.adj, unique!(target_set))
-    active_map = Dict{Int,Int}(v => i for (i, v) in enumerate(active_nodes))
+    active_map = Dict{Int, Int}(v => i for (i, v) in enumerate(active_nodes))
     na = length(active_nodes)
 
     sub_parent_lists = Vector{Vector{Int}}(undef, na)
@@ -410,7 +430,7 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
         sub_parent_lists[i] = Int[active_map[_node_idx(dag, p)] for p in c.parents]
     end
     sub_q = active_map[q_idx]
-    sub_ev = Dict{Int,Int}(active_map[k] => v for (k, v) in ev_int)
+    sub_ev = Dict{Int, Int}(active_map[k] => v for (k, v) in ev_int)
 
     # Collect local extreme points for every (active node i, parent config cfg)
     # Each "slot" is (sub_node_i, cfg_idx, vertices_vec)
@@ -480,7 +500,7 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
             fac = _ve_query(base_probs, sub_parent_lists, sub_dims, [sub_q], sub_ev)
             s_ev = sum(fac.vals)
             n_evals += 1
-            if s_ev > 1e-15
+            if s_ev > 1.0e-15
                 post = fac.vals ./ s_ev
                 for k in 1:r_q
                     post[k] < lo_bounds[k] && (lo_bounds[k] = post[k])
@@ -502,9 +522,11 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
         isempty(attained_pts) &&
             throw(ParameterLearningError("evidence has zero probability across all credal vertices"))
         # Keep unique extreme marginals (for small state spaces, deduplicate cleanly)
-        verts_out = _dedup_vertices(attained_pts, 1e-10)
-        return CredalMarginalResult(query, q_states, lo_bounds, hi_bounds, verts_out,
-                                    ev_sym, cbn.s, true, n_evals)
+        verts_out = _dedup_vertices(attained_pts, 1.0e-10)
+        return CredalMarginalResult(
+            query, q_states, lo_bounds, hi_bounds, verts_out,
+            ev_sym, cbn.s, true, n_evals
+        )
     else
         # Multi-start coordinate descent/ascent over local extreme points
         choice = ones(Int, n_slots)
@@ -524,7 +546,7 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
                     fac = _ve_query(base_probs, sub_parent_lists, sub_dims, [sub_q], sub_ev)
                     s_ev = sum(fac.vals)
                     n_evals += 1
-                    s_ev > 1e-15 || continue
+                    s_ev > 1.0e-15 || continue
                     cur_post = fac.vals ./ s_ev
                     cur_val = sense * cur_post[target_state]
 
@@ -546,14 +568,16 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
                                 for k in eachindex(pt)
                                     base_probs[i][cfg + (k - 1) * q] = pt[k]
                                 end
-                                f2 = _ve_query(base_probs, sub_parent_lists, sub_dims,
-                                               [sub_q], sub_ev)
+                                f2 = _ve_query(
+                                    base_probs, sub_parent_lists, sub_dims,
+                                    [sub_q], sub_ev
+                                )
                                 s2 = sum(f2.vals)
                                 n_evals += 1
-                                s2 > 1e-15 || continue
+                                s2 > 1.0e-15 || continue
                                 p2 = f2.vals ./ s2
                                 v2 = sense * p2[target_state]
-                                if v2 > best_v + 1e-12
+                                if v2 > best_v + 1.0e-12
                                     best_v = v2
                                     best_c = c_cand
                                     best_post = p2
@@ -581,8 +605,10 @@ function credal_marginal_bounds(cbn::CredalBNFit, query::Symbol;
         end
         isempty(attained_pts) &&
             throw(ParameterLearningError("evidence has zero probability across sampled credal vertices"))
-        verts_out = _dedup_vertices(attained_pts, 1e-10)
-        return CredalMarginalResult(query, q_states, lo_bounds, hi_bounds, verts_out,
-                                    ev_sym, cbn.s, false, n_evals)
+        verts_out = _dedup_vertices(attained_pts, 1.0e-10)
+        return CredalMarginalResult(
+            query, q_states, lo_bounds, hi_bounds, verts_out,
+            ev_sym, cbn.s, false, n_evals
+        )
     end
 end

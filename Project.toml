@@ -42,6 +42,7 @@ Distributions = "0.25"
 EcologicalInterfaces = "0.1"
 FiniteKernels = "0.1"
 Graphs = "1"
+JET = "0.11, 0.12, 0.13"
 JSON = "0.21, 1"
 LinearAlgebra = "1"
 Logging = "1"
@@ -59,9 +60,10 @@ Aqua = "4c88cf16-eb10-579e-8560-4a9242c79595"
 BayesianNetworks = "47d2e50c-3d9a-425e-96fd-023c794d3c65"
 DecisionAnalysis = "6a9d793e-d09c-4461-8cb4-55c12d181024"
 FiniteKernels = "2ee73795-50db-4096-9573-22982ed4949b"
+JET = "c3a54625-cd67-489e-a8e7-0a5a0ff4e31b"
 JSON = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
 ResilienceCore = "e31f93f6-99b1-4a70-b0c5-c402beffe4e1"
 Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
 [targets]
-test = ["Aqua", "BayesianNetworks", "DecisionAnalysis", "FiniteKernels", "JSON", "ResilienceCore", "Test"]
+test = ["Aqua", "BayesianNetworks", "DecisionAnalysis", "FiniteKernels", "JET", "JSON", "ResilienceCore", "Test"]

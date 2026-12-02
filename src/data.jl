@@ -24,7 +24,7 @@ function _infer_sorted_states(col)
             push!(vals, s)
         end
     end
-    sort!(vals; by=String)
+    sort!(vals; by = String)
     return vals
 end
 
@@ -45,11 +45,13 @@ struct DiscreteDataset
     states::Vector{Vector{Symbol}}
     codes::Matrix{Int}
     has_missing::Bool
-    name_to_idx::Dict{Symbol,Int}
+    name_to_idx::Dict{Symbol, Int}
 
-    function DiscreteDataset(names::AbstractVector{Symbol},
-                             states::AbstractVector{<:AbstractVector{Symbol}},
-                             codes::AbstractMatrix{<:Integer})
+    function DiscreteDataset(
+            names::AbstractVector{Symbol},
+            states::AbstractVector{<:AbstractVector{Symbol}},
+            codes::AbstractMatrix{<:Integer}
+        )
         p = length(names)
         p > 0 || throw(ArgumentError("DiscreteDataset requires at least one variable"))
         allunique(names) ||
@@ -81,12 +83,12 @@ struct DiscreteDataset
                 code_mat[i, j] = c
             end
         end
-        n2i = Dict{Symbol,Int}(nm => j for (j, nm) in enumerate(names))
+        n2i = Dict{Symbol, Int}(nm => j for (j, nm) in enumerate(names))
         return new(collect(Symbol, names), st_copy, code_mat, has_miss, n2i)
     end
 end
 
-function DiscreteDataset(table; states::AbstractDict=Dict{Symbol,Vector{Symbol}}())
+function DiscreteDataset(table; states::AbstractDict = Dict{Symbol, Vector{Symbol}}())
     Tables.istable(table) ||
         throw(ArgumentError("expected a Tables.jl table, got $(typeof(table))"))
     cols = Tables.columntable(table)
@@ -99,7 +101,7 @@ function DiscreteDataset(table; states::AbstractDict=Dict{Symbol,Vector{Symbol}}
         length(cols[j]) == n ||
             throw(ArgumentError("column :$(nms[j]) has length $(length(cols[j])) != $n"))
     end
-    st_dict = Dict{Symbol,Vector{Symbol}}()
+    st_dict = Dict{Symbol, Vector{Symbol}}()
     for (k, v) in pairs(states)
         st_dict[Symbol(k)] = Symbol[_normalize_symbol(s) for s in v]
     end
@@ -117,7 +119,7 @@ function DiscreteDataset(table; states::AbstractDict=Dict{Symbol,Vector{Symbol}}
             inferred
         end
         st_list[j] = st_j
-        smap = Dict{Symbol,Int}(s => idx for (idx, s) in enumerate(st_j))
+        smap = Dict{Symbol, Int}(s => idx for (idx, s) in enumerate(st_j))
         for i in 1:n
             v = col[i]
             if ismissing(v) || v === nothing
@@ -134,8 +136,10 @@ function DiscreteDataset(table; states::AbstractDict=Dict{Symbol,Vector{Symbol}}
     return DiscreteDataset(nms, st_list, codes)
 end
 
-function DiscreteDataset(mat::AbstractMatrix, names::AbstractVector;
-                         states::AbstractDict=Dict{Symbol,Vector{Symbol}}())
+function DiscreteDataset(
+        mat::AbstractMatrix, names::AbstractVector;
+        states::AbstractDict = Dict{Symbol, Vector{Symbol}}()
+    )
     p = size(mat, 2)
     length(names) == p ||
         throw(ArgumentError("expected $p column names, got $(length(names))"))
@@ -163,11 +167,13 @@ struct ContinuousDataset
     names::Vector{Symbol}
     data::Matrix{Float64}
     has_missing::Bool
-    name_to_idx::Dict{Symbol,Int}
+    name_to_idx::Dict{Symbol, Int}
 
-    function ContinuousDataset(names::AbstractVector{Symbol},
-                               data::AbstractMatrix{<:Real};
-                               allow_missing::Bool=false)
+    function ContinuousDataset(
+            names::AbstractVector{Symbol},
+            data::AbstractMatrix{<:Real};
+            allow_missing::Bool = false
+        )
         p = length(names)
         p > 0 || throw(ArgumentError("ContinuousDataset requires at least one variable"))
         allunique(names) ||
@@ -191,22 +197,24 @@ struct ContinuousDataset
                 M[i, j] = v
             end
         end
-        n2i = Dict{Symbol,Int}(nm => j for (j, nm) in enumerate(names))
+        n2i = Dict{Symbol, Int}(nm => j for (j, nm) in enumerate(names))
         return new(collect(Symbol, names), M, has_miss, n2i)
     end
 end
 
-function ContinuousDataset(mat::AbstractMatrix{<:Real}; allow_missing::Bool=false)
+function ContinuousDataset(mat::AbstractMatrix{<:Real}; allow_missing::Bool = false)
     nms = Symbol[Symbol("X", j) for j in 1:size(mat, 2)]
     return ContinuousDataset(nms, mat; allow_missing)
 end
 
-function ContinuousDataset(mat::AbstractMatrix{<:Real}, names::AbstractVector;
-                           allow_missing::Bool=false)
+function ContinuousDataset(
+        mat::AbstractMatrix{<:Real}, names::AbstractVector;
+        allow_missing::Bool = false
+    )
     return ContinuousDataset(Symbol[Symbol(nm) for nm in names], mat; allow_missing)
 end
 
-function ContinuousDataset(table; allow_missing::Bool=false)
+function ContinuousDataset(table; allow_missing::Bool = false)
     Tables.istable(table) ||
         throw(ArgumentError("expected a Tables.jl table, got $(typeof(table))"))
     cols = Tables.columntable(table)
@@ -266,19 +274,21 @@ automatically unless overridden via `discrete_cols`.
 struct HybridDataset
     names::Vector{Symbol}
     is_discrete::Vector{Bool}
-    discrete_states::Dict{Symbol,Vector{Symbol}}
-    discrete_codes::Dict{Symbol,Vector{Int}}
-    continuous_values::Dict{Symbol,Vector{Float64}}
+    discrete_states::Dict{Symbol, Vector{Symbol}}
+    discrete_codes::Dict{Symbol, Vector{Int}}
+    continuous_values::Dict{Symbol, Vector{Float64}}
     n_obs::Int
     has_missing::Bool
-    name_to_idx::Dict{Symbol,Int}
+    name_to_idx::Dict{Symbol, Int}
 
-    function HybridDataset(names::AbstractVector{Symbol},
-                           is_discrete::AbstractVector{Bool},
-                           discrete_states::AbstractDict{Symbol,Vector{Symbol}},
-                           discrete_codes::AbstractDict{Symbol,Vector{Int}},
-                           continuous_values::AbstractDict{Symbol,Vector{Float64}},
-                           n_obs::Int)
+    function HybridDataset(
+            names::AbstractVector{Symbol},
+            is_discrete::AbstractVector{Bool},
+            discrete_states::AbstractDict{Symbol, Vector{Symbol}},
+            discrete_codes::AbstractDict{Symbol, Vector{Int}},
+            continuous_values::AbstractDict{Symbol, Vector{Float64}},
+            n_obs::Int
+        )
         p = length(names)
         p > 0 || throw(ArgumentError("HybridDataset requires at least one variable"))
         allunique(names) ||
@@ -286,9 +296,9 @@ struct HybridDataset
         length(is_discrete) == p ||
             throw(ArgumentError("is_discrete length $(length(is_discrete)) != $p"))
         n_obs > 0 || throw(ArgumentError("HybridDataset requires at least one observation"))
-        ds = Dict{Symbol,Vector{Symbol}}()
-        dc = Dict{Symbol,Vector{Int}}()
-        cv = Dict{Symbol,Vector{Float64}}()
+        ds = Dict{Symbol, Vector{Symbol}}()
+        dc = Dict{Symbol, Vector{Int}}()
+        cv = Dict{Symbol, Vector{Float64}}()
         has_miss = false
         for j in 1:p
             nm = names[j]
@@ -312,16 +322,20 @@ struct HybridDataset
                 cv[nm] = vals
             end
         end
-        n2i = Dict{Symbol,Int}(nm => j for (j, nm) in enumerate(names))
-        return new(collect(Symbol, names), collect(Bool, is_discrete), ds, dc, cv, n_obs,
-                   has_miss, n2i)
+        n2i = Dict{Symbol, Int}(nm => j for (j, nm) in enumerate(names))
+        return new(
+            collect(Symbol, names), collect(Bool, is_discrete), ds, dc, cv, n_obs,
+            has_miss, n2i
+        )
     end
 end
 
-function HybridDataset(table;
-                       discrete_cols::Union{Nothing,AbstractVector}=nothing,
-                       states::AbstractDict=Dict{Symbol,Vector{Symbol}}(),
-                       allow_missing::Bool=false)
+function HybridDataset(
+        table;
+        discrete_cols::Union{Nothing, AbstractVector} = nothing,
+        states::AbstractDict = Dict{Symbol, Vector{Symbol}}(),
+        allow_missing::Bool = false
+    )
     Tables.istable(table) ||
         throw(ArgumentError("expected a Tables.jl table, got $(typeof(table))"))
     cols = Tables.columntable(table)
@@ -331,13 +345,15 @@ function HybridDataset(table;
     n = length(cols[1])
     n > 0 || throw(ArgumentError("table has zero rows"))
     disc_set = discrete_cols === nothing ? nothing : Set{Symbol}(Symbol.(discrete_cols))
-    st_dict = Dict{Symbol,Vector{Symbol}}(Symbol(k) =>
-                                              Symbol[_normalize_symbol(s) for s in v]
-                                          for (k, v) in pairs(states))
+    st_dict = Dict{Symbol, Vector{Symbol}}(
+        Symbol(k) =>
+            Symbol[_normalize_symbol(s) for s in v]
+            for (k, v) in pairs(states)
+    )
     is_disc = Vector{Bool}(undef, p)
-    ds = Dict{Symbol,Vector{Symbol}}()
-    dc = Dict{Symbol,Vector{Int}}()
-    cv = Dict{Symbol,Vector{Float64}}()
+    ds = Dict{Symbol, Vector{Symbol}}()
+    dc = Dict{Symbol, Vector{Int}}()
+    cv = Dict{Symbol, Vector{Float64}}()
     for j in 1:p
         nm = nms[j]
         col = cols[j]
@@ -349,7 +365,7 @@ function HybridDataset(table;
             st_j = haskey(st_dict, nm) ? st_dict[nm] : _infer_sorted_states(col)
             isempty(st_j) &&
                 throw(ArgumentError("discrete column :$nm has no observed states; pass explicit states"))
-            smap = Dict{Symbol,Int}(s => idx for (idx, s) in enumerate(st_j))
+            smap = Dict{Symbol, Int}(s => idx for (idx, s) in enumerate(st_j))
             cd = Vector{Int}(undef, n)
             for i in 1:n
                 v = col[i]
@@ -423,23 +439,23 @@ n_observations(d::HybridDataset) = d.n_obs
 
 Return the number of variables (columns) in `data`.
 """
-n_variables(d::Union{DiscreteDataset,ContinuousDataset,HybridDataset}) = length(d.names)
+n_variables(d::Union{DiscreteDataset, ContinuousDataset, HybridDataset}) = length(d.names)
 
 """
     variable_names(data) -> Vector{Symbol}
 
 Return a copy of the ordered variable names of `data`.
 """
-variable_names(d::Union{DiscreteDataset,ContinuousDataset,HybridDataset}) = copy(d.names)
+variable_names(d::Union{DiscreteDataset, ContinuousDataset, HybridDataset}) = copy(d.names)
 
-function _var_index(d::Union{DiscreteDataset,ContinuousDataset,HybridDataset}, v::Integer)
+function _var_index(d::Union{DiscreteDataset, ContinuousDataset, HybridDataset}, v::Integer)
     idx = Int(v)
     (1 <= idx <= length(d.names)) ||
         throw(ArgumentError("variable index $idx out of bounds 1:$(length(d.names))"))
     return idx
 end
 
-function _var_index(d::Union{DiscreteDataset,ContinuousDataset,HybridDataset}, v::Symbol)
+function _var_index(d::Union{DiscreteDataset, ContinuousDataset, HybridDataset}, v::Symbol)
     idx = get(d.name_to_idx, v, 0)
     idx == 0 && throw(ArgumentError("unknown variable :$v (available: $(d.names))"))
     return idx
@@ -468,7 +484,7 @@ end
 Return `true` if `data` contains no missing entries (`0` in discrete codes or `NaN` in
 continuous values).
 """
-is_complete(d::Union{DiscreteDataset,ContinuousDataset,HybridDataset}) = !d.has_missing
+is_complete(d::Union{DiscreteDataset, ContinuousDataset, HybridDataset}) = !d.has_missing
 
 """
     complete_cases(data::DiscreteDataset) -> DiscreteDataset
@@ -510,7 +526,7 @@ function complete_cases(d::ContinuousDataset)
         ok && push!(keep, i)
     end
     isempty(keep) && throw(ArgumentError("dataset has no complete cases"))
-    return ContinuousDataset(d.names, d.data[keep, :]; allow_missing=false)
+    return ContinuousDataset(d.names, d.data[keep, :]; allow_missing = false)
 end
 
 function complete_cases(d::HybridDataset)
@@ -520,16 +536,16 @@ function complete_cases(d::HybridDataset)
         ok = true
         for (j, nm) in enumerate(d.names)
             if d.is_discrete[j]
-                d.discrete_codes[nm][i] == 0 && (ok=false; break)
+                d.discrete_codes[nm][i] == 0 && (ok = false; break)
             else
-                isnan(d.continuous_values[nm][i]) && (ok=false; break)
+                isnan(d.continuous_values[nm][i]) && (ok = false; break)
             end
         end
         ok && push!(keep, i)
     end
     isempty(keep) && throw(ArgumentError("dataset has no complete cases"))
-    dc = Dict{Symbol,Vector{Int}}(k => v[keep] for (k, v) in d.discrete_codes)
-    cv = Dict{Symbol,Vector{Float64}}(k => v[keep] for (k, v) in d.continuous_values)
+    dc = Dict{Symbol, Vector{Int}}(k => v[keep] for (k, v) in d.discrete_codes)
+    cv = Dict{Symbol, Vector{Float64}}(k => v[keep] for (k, v) in d.continuous_values)
     return HybridDataset(d.names, d.is_discrete, d.discrete_states, dc, cv, length(keep))
 end
 
@@ -538,12 +554,12 @@ function _subset_rows(d::DiscreteDataset, rows::AbstractVector{<:Integer})
 end
 
 function _subset_rows(d::ContinuousDataset, rows::AbstractVector{<:Integer})
-    return ContinuousDataset(d.names, d.data[rows, :]; allow_missing=d.has_missing)
+    return ContinuousDataset(d.names, d.data[rows, :]; allow_missing = d.has_missing)
 end
 
 function _subset_rows(d::HybridDataset, rows::AbstractVector{<:Integer})
-    dc = Dict{Symbol,Vector{Int}}(k => v[rows] for (k, v) in d.discrete_codes)
-    cv = Dict{Symbol,Vector{Float64}}(k => v[rows] for (k, v) in d.continuous_values)
+    dc = Dict{Symbol, Vector{Int}}(k => v[rows] for (k, v) in d.discrete_codes)
+    cv = Dict{Symbol, Vector{Float64}}(k => v[rows] for (k, v) in d.continuous_values)
     return HybridDataset(d.names, d.is_discrete, d.discrete_states, dc, cv, length(rows))
 end
 
@@ -560,7 +576,7 @@ bounded by `-Inf` and `+Inf`) and discretisation `method`.
 """
 struct DiscretizationResult
     dataset::DiscreteDataset
-    breaks::Dict{Symbol,Vector{Float64}}
+    breaks::Dict{Symbol, Vector{Float64}}
     method::Symbol
 end
 
@@ -629,8 +645,10 @@ function _entropy_bits(counts::Vector{Int}, total::Int)
     return h
 end
 
-function _mdl_recurse!(cuts::Vector{Float64}, xs::Vector{Float64}, ys::Vector{Int},
-                       n_classes::Int, lo::Int, hi::Int)
+function _mdl_recurse!(
+        cuts::Vector{Float64}, xs::Vector{Float64}, ys::Vector{Int},
+        n_classes::Int, lo::Int, hi::Int
+    )
     n = hi - lo + 1
     n < 2 && return nothing
     xs[lo] == xs[hi] && return nothing
@@ -680,7 +698,7 @@ function _mdl_recurse!(cuts::Vector{Float64}, xs::Vector{Float64}, ys::Vector{In
     # Fayyad & Irani (1993) MDLP stopping criterion:
     # Gain(A, T; S) > log2(N - 1) / N + Delta(A, T; S) / N
     delta = log2(3.0^k_all - 2.0) -
-            (k_all * h_all - best_k_left * best_h_left - best_k_right * best_h_right)
+        (k_all * h_all - best_k_left * best_h_left - best_k_right * best_h_right)
     threshold = (log2(n - 1) + delta) / n
     if best_gain > threshold
         push!(cuts, best_cut)
@@ -817,17 +835,19 @@ Supported methods:
 When `breaks::AbstractDict` is supplied, the provided cutpoints are applied directly
 without refitting (useful for out-of-sample discretisation and coarsening-bound evaluation).
 """
-function discretize_data(data::ContinuousDataset;
-                         method::Symbol=:equal_frequency,
-                         n_bins::Int=3,
-                         target=nothing,
-                         init_bins::Int=max(3 * n_bins, 12),
-                         breaks::Union{Nothing,AbstractDict}=nothing,
-                         state_prefix::Symbol=:bin)
+function discretize_data(
+        data::ContinuousDataset;
+        method::Symbol = :equal_frequency,
+        n_bins::Int = 3,
+        target = nothing,
+        init_bins::Int = max(3 * n_bins, 12),
+        breaks::Union{Nothing, AbstractDict} = nothing,
+        state_prefix::Symbol = :bin
+    )
     n_bins >= 2 || throw(ArgumentError("n_bins must be >= 2, got $n_bins"))
     p = n_variables(data)
     n = n_observations(data)
-    brk_dict = Dict{Symbol,Vector{Float64}}()
+    brk_dict = Dict{Symbol, Vector{Float64}}()
 
     if breaks !== nothing
         for nm in data.names
@@ -852,9 +872,11 @@ function discretize_data(data::ContinuousDataset;
         length(target) == n ||
             throw(ArgumentError("target length $(length(target)) != $n observations"))
         t_states = _infer_sorted_states(target)
-        t_map = Dict{Symbol,Int}(s => i for (i, s) in enumerate(t_states))
-        t_codes = Int[(ismissing(v) || v === nothing) ? 0 : t_map[_normalize_symbol(v)]
-                      for v in target]
+        t_map = Dict{Symbol, Int}(s => i for (i, s) in enumerate(t_states))
+        t_codes = Int[
+            (ismissing(v) || v === nothing) ? 0 : t_map[_normalize_symbol(v)]
+                for v in target
+        ]
         n_cls = length(t_states)
         for j in 1:p
             brk_dict[data.names[j]] = _mdl_breaks(view(data.data, :, j), t_codes, n_cls)
@@ -881,18 +903,20 @@ function discretize_data(data::ContinuousDataset;
     return DiscretizationResult(ds, brk_dict, breaks === nothing ? method : :fixed_breaks)
 end
 
-function discretize_data(data::HybridDataset;
-                         method::Symbol=:equal_frequency,
-                         n_bins::Int=3,
-                         target=nothing,
-                         init_bins::Int=max(3 * n_bins, 12),
-                         breaks::Union{Nothing,AbstractDict}=nothing,
-                         state_prefix::Symbol=:bin)
+function discretize_data(
+        data::HybridDataset;
+        method::Symbol = :equal_frequency,
+        n_bins::Int = 3,
+        target = nothing,
+        init_bins::Int = max(3 * n_bins, 12),
+        breaks::Union{Nothing, AbstractDict} = nothing,
+        state_prefix::Symbol = :bin
+    )
     n_bins >= 2 || throw(ArgumentError("n_bins must be >= 2, got $n_bins"))
     p = n_variables(data)
     n = n_observations(data)
     cont_idx = Int[j for j in 1:p if !data.is_discrete[j]]
-    brk_dict = Dict{Symbol,Vector{Float64}}()
+    brk_dict = Dict{Symbol, Vector{Float64}}()
 
     if !isempty(cont_idx)
         cont_names = Symbol[data.names[j] for j in cont_idx]
@@ -900,23 +924,27 @@ function discretize_data(data::HybridDataset;
         for (k, j) in enumerate(cont_idx)
             cont_mat[:, k] = data.continuous_values[data.names[j]]
         end
-        c_ds = ContinuousDataset(cont_names, cont_mat; allow_missing=data.has_missing)
+        c_ds = ContinuousDataset(cont_names, cont_mat; allow_missing = data.has_missing)
         tgt_vec = if target isa Symbol
             t_idx = _var_index(data, target)
             data.is_discrete[t_idx] ||
                 throw(ArgumentError("target :$target must be a discrete column in HybridDataset"))
             st = data.discrete_states[target]
             cd = data.discrete_codes[target]
-            Union{Missing,Symbol}[c == 0 ? missing : st[c] for c in cd]
+            Union{Missing, Symbol}[c == 0 ? missing : st[c] for c in cd]
         else
             target
         end
         sub_breaks = breaks === nothing ? nothing :
-                     Dict{Symbol,Vector{Float64}}(nm => Float64.(collect(breaks[nm]))
-                                                  for nm in cont_names
-                                                  if haskey(breaks, nm))
-        c_res = discretize_data(c_ds; method, n_bins, target=tgt_vec, init_bins,
-                                breaks=sub_breaks, state_prefix)
+            Dict{Symbol, Vector{Float64}}(
+                nm => Float64.(collect(breaks[nm]))
+                for nm in cont_names
+                if haskey(breaks, nm)
+            )
+        c_res = discretize_data(
+            c_ds; method, n_bins, target = tgt_vec, init_bins,
+            breaks = sub_breaks, state_prefix
+        )
         merge!(brk_dict, c_res.breaks)
     end
 

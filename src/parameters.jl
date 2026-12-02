@@ -23,17 +23,19 @@ struct DiscreteCPT
     parent_states::Vector{Vector{Symbol}}
     probs::Array{Float64}
     counts::Array{Float64}
-    exact_counts::Union{Nothing,Array{Int}}
+    exact_counts::Union{Nothing, Array{Int}}
     alpha::Array{Float64}
 
-    function DiscreteCPT(node::Symbol,
-                         parents::AbstractVector{Symbol},
-                         states::AbstractVector{Symbol},
-                         parent_states::AbstractVector{<:AbstractVector{Symbol}},
-                         probs::AbstractArray{<:Real},
-                         counts::AbstractArray{<:Real},
-                         exact_counts::Union{Nothing,AbstractArray{<:Integer}},
-                         alpha::AbstractArray{<:Real})
+    function DiscreteCPT(
+            node::Symbol,
+            parents::AbstractVector{Symbol},
+            states::AbstractVector{Symbol},
+            parent_states::AbstractVector{<:AbstractVector{Symbol}},
+            probs::AbstractArray{<:Real},
+            counts::AbstractArray{<:Real},
+            exact_counts::Union{Nothing, AbstractArray{<:Integer}},
+            alpha::AbstractArray{<:Real}
+        )
         expected = (Tuple(length(ps) for ps in parent_states)..., length(states))
         size(probs) == expected ||
             throw(ParameterLearningError("CPT probs size $(size(probs)) != expected $expected for :$node"))
@@ -48,10 +50,12 @@ struct DiscreteCPT
                 throw(ParameterLearningError("CPT exact_counts size $(size(exact_counts)) != expected $expected"))
             Array{Int}(exact_counts)
         end
-        return new(node, collect(Symbol, parents), collect(Symbol, states),
-                   Vector{Vector{Symbol}}([collect(Symbol, ps) for ps in parent_states]),
-                   Array{Float64}(probs), Array{Float64}(counts), ec,
-                   Array{Float64}(alpha))
+        return new(
+            node, collect(Symbol, parents), collect(Symbol, states),
+            Vector{Vector{Symbol}}([collect(Symbol, ps) for ps in parent_states]),
+            Array{Float64}(probs), Array{Float64}(counts), ec,
+            Array{Float64}(alpha)
+        )
     end
 end
 
@@ -64,7 +68,7 @@ Immutable fitted discrete Bayesian network combining a [`BNGraph`](@ref) with le
 """
 struct DiscreteBNFit
     dag::BNGraph
-    cpts::Dict{Symbol,DiscreteCPT}
+    cpts::Dict{Symbol, DiscreteCPT}
     method::Symbol
     iss::Float64
     n_obs::Int
@@ -72,7 +76,7 @@ struct DiscreteBNFit
     em_history::Vector{Float64}
     em_objective_history::Vector{Float64}
     converged::Bool
-    structure_metadata::Dict{Symbol,Any}
+    structure_metadata::Dict{Symbol, Any}
 end
 
 # ==============================================================================
@@ -85,8 +89,10 @@ struct _Factor
     vals::Vector{Float64} # column-major over vars
 end
 
-function _cpt_to_factor(probs::Array{Float64}, parent_idxs::Vector{Int}, node_idx::Int,
-                        all_dims::Vector{Int}, evidence::Dict{Int,Int})
+function _cpt_to_factor(
+        probs::Array{Float64}, parent_idxs::Vector{Int}, node_idx::Int,
+        all_dims::Vector{Int}, evidence::Dict{Int, Int}
+    )
     # CPT axes are (parent_idxs..., node_idx)
     orig_vars = vcat(parent_idxs, [node_idx])
     orig_dims = Int[all_dims[v] for v in orig_vars]
@@ -169,7 +175,7 @@ function _multiply_factors(f1::_Factor, f2::_Factor)
     # Union of variable scopes
     out_vars = copy(f1.vars)
     out_dims = copy(f1.dims)
-    vpos = Dict{Int,Int}(v => i for (i, v) in enumerate(out_vars))
+    vpos = Dict{Int, Int}(v => i for (i, v) in enumerate(out_vars))
     for (i, v) in enumerate(f2.vars)
         if !haskey(vpos, v)
             push!(out_vars, v)
@@ -262,11 +268,13 @@ end
 
 # Exact variable elimination returning unnormalised joint factor over `query_vars`
 # given `evidence::Dict{Int,Int}` across all CPT tables.
-function _ve_query(probs_list::Vector{Array{Float64}},
-                   parent_lists::Vector{Vector{Int}},
-                   all_dims::Vector{Int},
-                   query_vars::Vector{Int},
-                   evidence::Dict{Int,Int})
+function _ve_query(
+        probs_list::Vector{Array{Float64}},
+        parent_lists::Vector{Vector{Int}},
+        all_dims::Vector{Int},
+        query_vars::Vector{Int},
+        evidence::Dict{Int, Int}
+    )
     n = length(probs_list)
     # Build initial sliced factors for all nodes (pruning barren nodes not needed for
     # probability of evidence: keep ancestors of query_vars ∪ keys(evidence))
@@ -285,8 +293,10 @@ function _ve_query(probs_list::Vector{Array{Float64}},
     end
     active_nodes = isempty(q_and_e) ? collect(1:n) : _ancestor_indices(adj, q_and_e)
 
-    factors = _Factor[_cpt_to_factor(probs_list[v], parent_lists[v], v, all_dims, evidence)
-                      for v in active_nodes]
+    factors = _Factor[
+        _cpt_to_factor(probs_list[v], parent_lists[v], v, all_dims, evidence)
+            for v in active_nodes
+    ]
 
     # Collect variables to eliminate (those in active factors not in query_vars)
     qset = Set{Int}(query_vars)
@@ -354,8 +364,10 @@ function _ve_query(probs_list::Vector{Array{Float64}},
     unobs_query = Int[v for v in query_vars if !haskey(evidence, v)]
     for v in unobs_query
         if !(v in res.vars)
-            res = _multiply_factors(res,
-                                    _Factor([v], [all_dims[v]], ones(Float64, all_dims[v])))
+            res = _multiply_factors(
+                res,
+                _Factor([v], [all_dims[v]], ones(Float64, all_dims[v]))
+            )
         end
     end
     return isempty(unobs_query) ? res : _reorder_factor(res, unobs_query)
@@ -431,7 +443,7 @@ function _normalize_cpt_counts(counts::Array{Float64}, alpha::Array{Float64})
 end
 
 function _extract_dag_and_meta(g::BNGraph)
-    return g, Dict{Symbol,Any}()
+    return g, Dict{Symbol, Any}()
 end
 function _extract_dag_and_meta(res::StructureLearningResult)
     meta = copy(res.metadata)
@@ -452,15 +464,17 @@ Zero-observation parent configurations fall back to a uniform distribution over 
 states so every fitted [`DiscreteCPT`](@ref) is a valid stochastic kernel. Accepts either
 a [`BNGraph`](@ref) or a [`StructureLearningResult`](@ref).
 """
-function fit_bn_mle(dag_or_res::Union{BNGraph,StructureLearningResult},
-                    data::DiscreteDataset; pseudocount::Real=0.0)
+function fit_bn_mle(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::DiscreteDataset; pseudocount::Real = 0.0
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_bn_mle requires complete data; use complete_cases(data) or fit_bn_em"))
     pc = Float64(pseudocount)
     (isfinite(pc) && pc >= 0.0) ||
         throw(ArgumentError("pseudocount must be finite and >= 0, got $pseudocount"))
     dag, smeta = _extract_dag_and_meta(dag_or_res)
-    cpts = Dict{Symbol,DiscreteCPT}()
+    cpts = Dict{Symbol, DiscreteCPT}()
     for nm in dag.names
         ni = _var_index(data, nm)
         pa_names = parents(dag, nm)
@@ -472,11 +486,15 @@ function fit_bn_mle(dag_or_res::Union{BNGraph,StructureLearningResult},
         pstates = Vector{Vector{Symbol}}([copy(data.states[p]) for p in pa_idxs])
         cpts[nm] = DiscreteCPT(nm, pa_names, data.states[ni], pstates, pr, cf, ec, al)
     end
-    fit = DiscreteBNFit(dag, cpts, :mle, 0.0, n_observations(data), 0.0, Float64[],
-                        Float64[], true, smeta)
+    fit = DiscreteBNFit(
+        dag, cpts, :mle, 0.0, n_observations(data), 0.0, Float64[],
+        Float64[], true, smeta
+    )
     ll = bn_loglikelihood(fit, data)
-    return DiscreteBNFit(dag, cpts, :mle, 0.0, n_observations(data), ll, Float64[],
-                         Float64[], true, smeta)
+    return DiscreteBNFit(
+        dag, cpts, :mle, 0.0, n_observations(data), ll, Float64[],
+        Float64[], true, smeta
+    )
 end
 
 """
@@ -493,15 +511,17 @@ with BDeu uniform equivalent sample size `iss > 0`, matching
 
 Accepts either a [`BNGraph`](@ref) or a [`StructureLearningResult`](@ref).
 """
-function fit_bn_bayes(dag_or_res::Union{BNGraph,StructureLearningResult},
-                      data::DiscreteDataset; iss::Real=1.0)
+function fit_bn_bayes(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::DiscreteDataset; iss::Real = 1.0
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_bn_bayes requires complete data; use complete_cases(data) or fit_bn_em"))
     iss_f = Float64(iss)
     (isfinite(iss_f) && iss_f > 0.0) ||
         throw(ArgumentError("equivalent sample size `iss` must be finite and > 0, got $iss"))
     dag, smeta = _extract_dag_and_meta(dag_or_res)
-    cpts = Dict{Symbol,DiscreteCPT}()
+    cpts = Dict{Symbol, DiscreteCPT}()
     for nm in dag.names
         ni = _var_index(data, nm)
         pa_names = parents(dag, nm)
@@ -514,11 +534,15 @@ function fit_bn_bayes(dag_or_res::Union{BNGraph,StructureLearningResult},
         pstates = Vector{Vector{Symbol}}([copy(data.states[p]) for p in pa_idxs])
         cpts[nm] = DiscreteCPT(nm, pa_names, data.states[ni], pstates, pr, cf, ec, al)
     end
-    fit = DiscreteBNFit(dag, cpts, :bayes, iss_f, n_observations(data), 0.0, Float64[],
-                        Float64[], true, smeta)
+    fit = DiscreteBNFit(
+        dag, cpts, :bayes, iss_f, n_observations(data), 0.0, Float64[],
+        Float64[], true, smeta
+    )
     ll = bn_loglikelihood(fit, data)
-    return DiscreteBNFit(dag, cpts, :bayes, iss_f, n_observations(data), ll, Float64[],
-                         Float64[], true, smeta)
+    return DiscreteBNFit(
+        dag, cpts, :bayes, iss_f, n_observations(data), ll, Float64[],
+        Float64[], true, smeta
+    )
 end
 
 """
@@ -535,7 +559,7 @@ function update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset)
     new_data.has_missing &&
         throw(ParameterLearningError("update_bn_bayes requires complete new_data"))
     dag = prior_fit.dag
-    new_cpts = Dict{Symbol,DiscreteCPT}()
+    new_cpts = Dict{Symbol, DiscreteCPT}()
     for nm in dag.names
         old = prior_fit.cpts[nm]
         ni = _var_index(new_data, nm)
@@ -546,24 +570,32 @@ function update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset)
         counts_tot = old.counts .+ Float64.(ec_new)
         ec_tot = old.exact_counts === nothing ? nothing : (old.exact_counts .+ ec_new)
         pr = _normalize_cpt_counts(counts_tot, old.alpha)
-        new_cpts[nm] = DiscreteCPT(nm, old.parents, old.states, old.parent_states, pr,
-                                   counts_tot, ec_tot, old.alpha)
+        new_cpts[nm] = DiscreteCPT(
+            nm, old.parents, old.states, old.parent_states, pr,
+            counts_tot, ec_tot, old.alpha
+        )
     end
     n_tot = prior_fit.n_obs + n_observations(new_data)
-    tmp = DiscreteBNFit(dag, new_cpts, :bayes, prior_fit.iss, n_tot, 0.0, Float64[],
-                        Float64[], true, copy(prior_fit.structure_metadata))
+    tmp = DiscreteBNFit(
+        dag, new_cpts, :bayes, prior_fit.iss, n_tot, 0.0, Float64[],
+        Float64[], true, copy(prior_fit.structure_metadata)
+    )
     ll = bn_loglikelihood(tmp, new_data)
-    return DiscreteBNFit(dag, new_cpts, :bayes, prior_fit.iss, n_tot,
-                         prior_fit.loglik + ll, Float64[], Float64[], true,
-                         copy(prior_fit.structure_metadata))
+    return DiscreteBNFit(
+        dag, new_cpts, :bayes, prior_fit.iss, n_tot,
+        prior_fit.loglik + ll, Float64[], Float64[], true,
+        copy(prior_fit.structure_metadata)
+    )
 end
 
 # ==============================================================================
 # 4. Expectation-Maximisation (`fit_bn_em`) for Incomplete & Latent Data
 # ==============================================================================
 
-function _init_em_probs(dag::BNGraph, data::DiscreteDataset, init::Symbol,
-                        rng::AbstractRNG)
+function _init_em_probs(
+        dag::BNGraph, data::DiscreteDataset, init::Symbol,
+        rng::AbstractRNG
+    )
     n = length(dag.names)
     probs_list = Vector{Array{Float64}}(undef, n)
     parent_lists = Vector{Vector{Int}}(undef, n)
@@ -589,7 +621,7 @@ function _init_em_probs(dag::BNGraph, data::DiscreteDataset, init::Symbol,
         if init === :uniform && !is_latent[v] && !any(p -> is_latent[p], pa)
             probs_list[v] = fill(1.0 / r, dims)
         elseif init === :random ||
-               (init === :auto && (is_latent[v] || any(p -> is_latent[p], pa)))
+                (init === :auto && (is_latent[v] || any(p -> is_latent[p], pa)))
             raw = rand(rng, Float64, dims) .+ 0.2
             probs_list[v] = _normalize_cpt_counts(raw, zeros(Float64, dims))
         elseif init === :uniform
@@ -607,8 +639,10 @@ function _init_em_probs(dag::BNGraph, data::DiscreteDataset, init::Symbol,
     return probs_list, parent_lists, all_dims, col_map
 end
 
-function _map_prior_term(probs_list::Vector{Array{Float64}},
-                         alpha_list::Vector{Array{Float64}})
+function _map_prior_term(
+        probs_list::Vector{Array{Float64}},
+        alpha_list::Vector{Array{Float64}}
+    )
     pen = 0.0
     for v in eachindex(probs_list)
         pr = probs_list[v]
@@ -642,10 +676,12 @@ entries) and/or completely unobserved latent discrete variables via **Expectatio
 `init` may be `:auto` (smoothed complete-family counts with seeded symmetry breaking for
 latent variables), `:uniform`, or `:random`.
 """
-function fit_bn_em(dag_or_res::Union{BNGraph,StructureLearningResult},
-                   data::DiscreteDataset;
-                   iss::Real=0.0, max_iter::Int=200, tol::Real=1e-8,
-                   init::Symbol=:auto, rng::AbstractRNG=Xoshiro(1))
+function fit_bn_em(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::DiscreteDataset;
+        iss::Real = 0.0, max_iter::Int = 200, tol::Real = 1.0e-8,
+        init::Symbol = :auto, rng::AbstractRNG = Xoshiro(1)
+    )
     iss_f = Float64(iss)
     (isfinite(iss_f) && iss_f >= 0.0) ||
         throw(ArgumentError("iss must be finite and >= 0, got $iss"))
@@ -670,7 +706,7 @@ function fit_bn_em(dag_or_res::Union{BNGraph,StructureLearningResult},
     # Group rows into complete rows (fast direct tally) and unique incomplete patterns
     complete_counts = [zeros(Float64, size(probs_list[v])) for v in 1:n_nodes_g]
     complete_rows = Int[]
-    pattern_weights = Dict{Vector{Int},Int}()
+    pattern_weights = Dict{Vector{Int}, Int}()
     row_buf = Vector{Int}(undef, n_nodes_g)
 
     @inbounds for i in 1:n_obs
@@ -741,7 +777,7 @@ function fit_bn_em(dag_or_res::Union{BNGraph,StructureLearningResult},
                 c = cc[idx]
                 if c > 0.0
                     p = pr[idx]
-                    ll += p > 0.0 ? c * log(p) : -1e100
+                    ll += p > 0.0 ? c * log(p) : -1.0e100
                 end
             end
         end
@@ -749,7 +785,7 @@ function fit_bn_em(dag_or_res::Union{BNGraph,StructureLearningResult},
         # E-step over each unique incomplete pattern
         for (p_idx, pat) in enumerate(patterns)
             w = Float64(p_weights[p_idx])
-            ev = Dict{Int,Int}()
+            ev = Dict{Int, Int}()
             for v in 1:n_nodes_g
                 pat[v] > 0 && (ev[v] = pat[v])
             end
@@ -829,21 +865,27 @@ function fit_bn_em(dag_or_res::Union{BNGraph,StructureLearningResult},
     end
 
     # Build final DiscreteCPTs and compute final log-likelihood at converged parameters
-    cpts = Dict{Symbol,DiscreteCPT}()
+    cpts = Dict{Symbol, DiscreteCPT}()
     for v in 1:n_nodes_g
         nm = dag.names[v]
         pa = parent_lists[v]
         pa_names = Symbol[dag.names[p] for p in pa]
         pstates = Vector{Vector{Symbol}}([copy(data.states[col_map[p]]) for p in pa])
-        cpts[nm] = DiscreteCPT(nm, pa_names, data.states[col_map[v]], pstates,
-                               probs_list[v], exp_counts[v], nothing, alpha_list[v])
+        cpts[nm] = DiscreteCPT(
+            nm, pa_names, data.states[col_map[v]], pstates,
+            probs_list[v], exp_counts[v], nothing, alpha_list[v]
+        )
     end
 
-    tmp_fit = DiscreteBNFit(dag, cpts, :em, iss_f, n_obs, ll_hist[end], ll_hist, obj_hist,
-                            converged, smeta)
+    tmp_fit = DiscreteBNFit(
+        dag, cpts, :em, iss_f, n_obs, ll_hist[end], ll_hist, obj_hist,
+        converged, smeta
+    )
     final_ll = bn_loglikelihood(tmp_fit, data)
-    return DiscreteBNFit(dag, cpts, :em, iss_f, n_obs, final_ll, ll_hist, obj_hist,
-                         converged, smeta)
+    return DiscreteBNFit(
+        dag, cpts, :em, iss_f, n_obs, final_ll, ll_hist, obj_hist,
+        converged, smeta
+    )
 end
 
 # ==============================================================================
@@ -893,7 +935,7 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
     end
 
     ll = 0.0
-    pattern_cache = Dict{Vector{Int},Float64}()
+    pattern_cache = Dict{Vector{Int}, Float64}()
     row_buf = Vector{Int}(undef, n_nodes_g)
 
     @inbounds for i in 1:n_obs
@@ -919,7 +961,7 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
         else
             cached = get(pattern_cache, row_buf, NaN)
             if isnan(cached)
-                ev = Dict{Int,Int}()
+                ev = Dict{Int, Int}()
                 for v in 1:n_nodes_g
                     row_buf[v] > 0 && (ev[v] = row_buf[v])
                 end
@@ -943,12 +985,14 @@ Compute the exact marginal or conditional posterior distribution
 ``P(\\text{query} \\mid \\text{evidence})`` over the states of `query` using exact variable
 elimination.
 """
-function bn_marginal(fit::DiscreteBNFit, query::Symbol;
-                     evidence::AbstractDict=Dict{Symbol,Symbol}())
+function bn_marginal(
+        fit::DiscreteBNFit, query::Symbol;
+        evidence::AbstractDict = Dict{Symbol, Symbol}()
+    )
     dag = fit.dag
     q_idx = _node_idx(dag, query)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
-    ev = Dict{Int,Int}()
+    ev = Dict{Int, Int}()
     for (k, v) in pairs(evidence)
         ni = _node_idx(dag, Symbol(k))
         st_list = fit.cpts[dag.names[ni]].states
@@ -1031,8 +1075,10 @@ via exact variable elimination on all other observed variables in each row.
 When `return_probs = true`, returns `(; predicted, probs, states)` where `probs` is an
 `n_obs × n_states` posterior probability matrix.
 """
-function predict_node(fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
-                      return_probs::Bool=false)
+function predict_node(
+        fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
+        return_probs::Bool = false
+    )
     dag = fit.dag
     t_idx = _node_idx(dag, target)
     t_states = fit.cpts[target].states
@@ -1040,7 +1086,7 @@ function predict_node(fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
     n_obs = n_observations(data)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
     # Columns present in data (excluding target)
-    obs_pairs = Tuple{Int,Int}[]
+    obs_pairs = Tuple{Int, Int}[]
     for v in eachindex(dag.names)
         v == t_idx && continue
         nm = dag.names[v]
@@ -1051,7 +1097,7 @@ function predict_node(fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
 
     prob_mat = Matrix{Float64}(undef, n_obs, r)
     preds = Vector{Symbol}(undef, n_obs)
-    cache = Dict{Vector{Int},Vector{Float64}}()
+    cache = Dict{Vector{Int}, Vector{Float64}}()
     key_buf = Vector{Int}(undef, length(obs_pairs))
 
     for i in 1:n_obs
@@ -1060,7 +1106,7 @@ function predict_node(fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
         end
         post = get(cache, key_buf, nothing)
         if post === nothing
-            ev = Dict{Int,Int}()
+            ev = Dict{Int, Int}()
             for (k, (v_idx, _)) in enumerate(obs_pairs)
                 key_buf[k] > 0 && (ev[v_idx] = key_buf[k])
             end
@@ -1074,7 +1120,7 @@ function predict_node(fit::DiscreteBNFit, target::Symbol, data::DiscreteDataset;
         end
         preds[i] = t_states[argmax(post)]
     end
-    return return_probs ? (; predicted=preds, probs=prob_mat, states=copy(t_states)) : preds
+    return return_probs ? (; predicted = preds, probs = prob_mat, states = copy(t_states)) : preds
 end
 
 function _sample_categorical(probs::AbstractVector{Float64}, rng::AbstractRNG)
@@ -1092,7 +1138,7 @@ end
 
 Generate `n` independent observations from `fit` by seeded topological forward sampling.
 """
-function sample_bn(fit::DiscreteBNFit, n::Integer; rng::AbstractRNG=Xoshiro(1))
+function sample_bn(fit::DiscreteBNFit, n::Integer; rng::AbstractRNG = Xoshiro(1))
     n_int = Int(n)
     n_int >= 1 || throw(ArgumentError("sample size n must be >= 1, got $n"))
     dag = fit.dag

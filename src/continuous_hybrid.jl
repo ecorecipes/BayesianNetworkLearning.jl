@@ -34,11 +34,11 @@ Immutable fitted Linear-Gaussian Bayesian network over continuous variables.
 """
 struct GaussianBNFit
     dag::BNGraph
-    nodes::Dict{Symbol,GaussianNodeFit}
+    nodes::Dict{Symbol, GaussianNodeFit}
     n_obs::Int
     loglik::Float64
     bic::Float64
-    structure_metadata::Dict{Symbol,Any}
+    structure_metadata::Dict{Symbol, Any}
 end
 
 """
@@ -48,13 +48,15 @@ Fit a Linear-Gaussian Bayesian network to `data` via exact QR-based OLS conditio
 regressions at every node, matching `bnlearn::bn.fit` on continuous Gaussian networks.
 Accepts either a [`BNGraph`](@ref) or a [`StructureLearningResult`](@ref).
 """
-function fit_gaussian_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
-                         data::ContinuousDataset)
+function fit_gaussian_bn(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::ContinuousDataset
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_gaussian_bn requires complete data; use complete_cases(data)"))
     dag, smeta = _extract_dag_and_meta(dag_or_res)
     n = n_observations(data)
-    node_fits = Dict{Symbol,GaussianNodeFit}()
+    node_fits = Dict{Symbol, GaussianNodeFit}()
     ll_tot = 0.0
     n_params_tot = 0
 
@@ -73,7 +75,7 @@ function fit_gaussian_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
         node_fits[nm] = GaussianNodeFit(nm, pa_names, beta0, coefs, sd_unb, sd_mle, n)
         if sd_unb > 0.0
             ll_tot += -0.5 * n * (log(2.0 * pi) + 2.0 * log(sd_unb)) -
-                      0.5 * (rss / (sd_unb * sd_unb))
+                0.5 * (rss / (sd_unb * sd_unb))
         else
             ll_tot = -Inf
         end
@@ -96,7 +98,7 @@ of a fitted [`GaussianBNFit`](@ref) via the exact structural-equation transform:
 
 where ``B_{i, p} = \\beta_{i, p}`` and ``D = \\mathrm{diag}(\\sigma_i^2)``.
 """
-function gaussian_bn_joint(fit::GaussianBNFit; variance::Symbol=:unbiased)
+function gaussian_bn_joint(fit::GaussianBNFit; variance::Symbol = :unbiased)
     variance in (:unbiased, :mle) ||
         throw(ArgumentError("variance must be :unbiased or :mle, got :$variance"))
     dag = fit.dag
@@ -120,7 +122,7 @@ function gaussian_bn_joint(fit::GaussianBNFit; variance::Symbol=:unbiased)
     Sigma = inv_ImB * Diagonal(d) * inv_ImB'
     # Symmetrise exact floating-point noise
     Sigma = 0.5 .* (Sigma .+ Sigma')
-    return (; mean=mu, cov=Sigma, names=copy(dag.names))
+    return (; mean = mu, cov = Sigma, names = copy(dag.names))
 end
 
 """
@@ -129,8 +131,10 @@ end
 
 Evaluate the exact log-likelihood of `data` under `fit`.
 """
-function gaussian_loglikelihood(fit::GaussianBNFit, data::ContinuousDataset;
-                                variance::Symbol=:unbiased)
+function gaussian_loglikelihood(
+        fit::GaussianBNFit, data::ContinuousDataset;
+        variance::Symbol = :unbiased
+    )
     data.has_missing &&
         throw(ParameterLearningError("gaussian_loglikelihood requires complete data"))
     variance in (:unbiased, :mle) ||
@@ -164,8 +168,10 @@ end
 Generate `n` independent samples from a [`GaussianBNFit`](@ref) via seeded topological
 forward sampling.
 """
-function sample_gaussian_bn(fit::GaussianBNFit, n::Integer;
-                            variance::Symbol=:unbiased, rng::AbstractRNG=Xoshiro(1))
+function sample_gaussian_bn(
+        fit::GaussianBNFit, n::Integer;
+        variance::Symbol = :unbiased, rng::AbstractRNG = Xoshiro(1)
+    )
     n_int = Int(n)
     n_int >= 1 || throw(ArgumentError("sample size n must be >= 1, got $n"))
     variance in (:unbiased, :mle) ||
@@ -173,12 +179,16 @@ function sample_gaussian_bn(fit::GaussianBNFit, n::Integer;
     dag = fit.dag
     p = length(dag.names)
     topo = _topological_order_indices(dag.adj)
-    parent_lists = [Int[_node_idx(dag, pn) for pn in fit.nodes[dag.names[v]].parents]
-                    for v in 1:p]
+    parent_lists = [
+        Int[_node_idx(dag, pn) for pn in fit.nodes[dag.names[v]].parents]
+            for v in 1:p
+    ]
     intercepts = Float64[fit.nodes[dag.names[v]].intercept for v in 1:p]
     coefs = [fit.nodes[dag.names[v]].coefficients for v in 1:p]
-    sds = Float64[variance === :unbiased ? fit.nodes[dag.names[v]].sd :
-                  fit.nodes[dag.names[v]].mle_sd for v in 1:p]
+    sds = Float64[
+        variance === :unbiased ? fit.nodes[dag.names[v]].sd :
+            fit.nodes[dag.names[v]].mle_sd for v in 1:p
+    ]
 
     M = Matrix{Float64}(undef, n_int, p)
     @inbounds for i in 1:n_int
@@ -232,12 +242,12 @@ discrete and continuous variables.
 struct CLGBNFit
     dag::BNGraph
     is_discrete::Vector{Bool}
-    discrete_cpts::Dict{Symbol,DiscreteCPT}
-    clg_nodes::Dict{Symbol,CLGNodeFit}
+    discrete_cpts::Dict{Symbol, DiscreteCPT}
+    clg_nodes::Dict{Symbol, CLGNodeFit}
     n_obs::Int
     loglik::Float64
     bic::Float64
-    structure_metadata::Dict{Symbol,Any}
+    structure_metadata::Dict{Symbol, Any}
 end
 
 """
@@ -251,8 +261,10 @@ otherwise) and are fitted by MLE (`iss == 0.0`) or Dirichlet Bayes (`iss > 0.0`)
 Continuous nodes are fitted by per-discrete-parent-configuration QR OLS regression over
 their continuous parents.
 """
-function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
-                    data::HybridDataset; iss::Real=0.0)
+function fit_clg_bn(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::HybridDataset; iss::Real = 0.0
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_clg_bn requires complete data; use complete_cases(data)"))
     iss_f = Float64(iss)
@@ -261,8 +273,8 @@ function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
     dag, smeta = _extract_dag_and_meta(dag_or_res)
     n = data.n_obs
     is_disc_dag = Bool[data.is_discrete[_var_index(data, nm)] for nm in dag.names]
-    disc_cpts = Dict{Symbol,DiscreteCPT}()
-    clg_nodes = Dict{Symbol,CLGNodeFit}()
+    disc_cpts = Dict{Symbol, DiscreteCPT}()
+    clg_nodes = Dict{Symbol, CLGNodeFit}()
     ll_tot = 0.0
     n_params_tot = 0
 
@@ -284,12 +296,18 @@ function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
             ec = _count_family(length(sub_names), collect(1:length(pa_names)), sub_ds)
             cf = Float64.(ec)
             al = iss_f > 0.0 ? fill(iss_f / Float64(length(ec)), size(ec)) :
-                 zeros(Float64, size(ec))
+                zeros(Float64, size(ec))
             pr = _normalize_cpt_counts(cf, al)
-            pstates = Vector{Vector{Symbol}}([copy(data.discrete_states[p])
-                                              for p in pa_names])
-            disc_cpts[nm] = DiscreteCPT(nm, pa_names, data.discrete_states[nm], pstates,
-                                        pr, cf, ec, al)
+            pstates = Vector{Vector{Symbol}}(
+                [
+                    copy(data.discrete_states[p])
+                        for p in pa_names
+                ]
+            )
+            disc_cpts[nm] = DiscreteCPT(
+                nm, pa_names, data.discrete_states[nm], pstates,
+                pr, cf, ec, al
+            )
             # Log-likelihood contribution
             @inbounds for idx in eachindex(cf)
                 c = cf[idx]
@@ -302,10 +320,16 @@ function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
             n_params_tot += q_pa * (r_node - 1)
         else
             d_parents = Symbol[p for p in pa_names if data.is_discrete[_var_index(data, p)]]
-            c_parents = Symbol[p
-                               for p in pa_names if !data.is_discrete[_var_index(data, p)]]
-            d_pstates = Vector{Vector{Symbol}}([copy(data.discrete_states[p])
-                                                for p in d_parents])
+            c_parents = Symbol[
+                p
+                    for p in pa_names if !data.is_discrete[_var_index(data, p)]
+            ]
+            d_pstates = Vector{Vector{Symbol}}(
+                [
+                    copy(data.discrete_states[p])
+                        for p in d_parents
+                ]
+            )
             d_dims = Tuple(length(ps) for ps in d_pstates)
             qd = isempty(d_dims) ? 1 : prod(d_dims)
             lc = length(c_parents)
@@ -355,7 +379,7 @@ function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
                     end
                     if sd_c > 0.0
                         ll_tot += -0.5 * nc * (log(2.0 * pi) + 2.0 * log(sd_c)) -
-                                  0.5 * (rss / (sd_c * sd_c))
+                            0.5 * (rss / (sd_c * sd_c))
                     end
                 else
                     # Insufficient observations in this discrete stratum for full OLS
@@ -366,8 +390,10 @@ function fit_clg_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
                     end
                 end
             end
-            clg_nodes[nm] = CLGNodeFit(nm, d_parents, c_parents, d_pstates,
-                                       intercepts_arr, coefs_arr, sds_arr, counts_arr)
+            clg_nodes[nm] = CLGNodeFit(
+                nm, d_parents, c_parents, d_pstates,
+                intercepts_arr, coefs_arr, sds_arr, counts_arr
+            )
             n_params_tot += qd * (lc + 2)
         end
     end
@@ -446,14 +472,14 @@ end
 Generate `n` independent hybrid discrete–continuous observations from a [`CLGBNFit`](@ref)
 by seeded topological forward sampling.
 """
-function sample_clg_bn(fit::CLGBNFit, n::Integer; rng::AbstractRNG=Xoshiro(1))
+function sample_clg_bn(fit::CLGBNFit, n::Integer; rng::AbstractRNG = Xoshiro(1))
     n_int = Int(n)
     n_int >= 1 || throw(ArgumentError("sample size n must be >= 1, got $n"))
     dag = fit.dag
     topo = _topological_order_indices(dag.adj)
-    d_states = Dict{Symbol,Vector{Symbol}}()
-    d_codes = Dict{Symbol,Vector{Int}}()
-    c_vals = Dict{Symbol,Vector{Float64}}()
+    d_states = Dict{Symbol, Vector{Symbol}}()
+    d_codes = Dict{Symbol, Vector{Int}}()
+    c_vals = Dict{Symbol, Vector{Float64}}()
 
     for (v_idx, nm) in enumerate(dag.names)
         if fit.is_discrete[v_idx]
@@ -551,7 +577,7 @@ struct CopulaBNFit
     sorted_marginals::Vector{Vector{Float64}}
     score_method::Symbol
     n_obs::Int
-    structure_metadata::Dict{Symbol,Any}
+    structure_metadata::Dict{Symbol, Any}
 end
 
 function _normal_scores_matrix(data::ContinuousDataset, score_method::Symbol)
@@ -574,7 +600,7 @@ function _normal_scores_matrix(data::ContinuousDataset, score_method::Symbol)
             else # :ecdf (Hazen plotting position)
                 (ranks[i] - 0.5) / n
             end
-            Z[i, j] = quantile(std_norm, clamp(u, 1e-12, 1.0 - 1e-12))
+            Z[i, j] = quantile(std_norm, clamp(u, 1.0e-12, 1.0 - 1.0e-12))
         end
     end
     return Z, sorted_margs
@@ -598,9 +624,11 @@ continuous `data`:
 3. Fit the latent [`GaussianBNFit`](@ref) on ``Z`` while retaining empirical sorted
    marginals for exact inverse-ECDF quantile sampling ([`sample_copula_bn`](@ref)).
 """
-function fit_copula_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
-                       data::ContinuousDataset;
-                       score_method::Symbol=:van_der_waerden)
+function fit_copula_bn(
+        dag_or_res::Union{BNGraph, StructureLearningResult},
+        data::ContinuousDataset;
+        score_method::Symbol = :van_der_waerden
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_copula_bn requires complete data; use complete_cases(data)"))
     dag, smeta = _extract_dag_and_meta(dag_or_res)
@@ -608,19 +636,25 @@ function fit_copula_bn(dag_or_res::Union{BNGraph,StructureLearningResult},
     z_ds = ContinuousDataset(data.names, Z)
     gbn = fit_gaussian_bn(dag, z_ds)
     # Reorder sorted_margs to match dag.names
-    aligned_margs = Vector{Vector{Float64}}([sorted_margs[_var_index(data, nm)]
-                                             for nm in dag.names])
+    aligned_margs = Vector{Vector{Float64}}(
+        [
+            sorted_margs[_var_index(data, nm)]
+                for nm in dag.names
+        ]
+    )
     meta = copy(smeta)
     meta[:score_method] = score_method
     return CopulaBNFit(dag, gbn, aligned_margs, score_method, n_observations(data), meta)
 end
 
-function fit_copula_bn(data::ContinuousDataset;
-                       dag::Union{Nothing,BNGraph,StructureLearningResult}=nothing,
-                       score_method::Symbol=:van_der_waerden,
-                       learn_method::Symbol=:hc,
-                       score::Symbol=:bic_g,
-                       kwargs...)
+function fit_copula_bn(
+        data::ContinuousDataset;
+        dag::Union{Nothing, BNGraph, StructureLearningResult} = nothing,
+        score_method::Symbol = :van_der_waerden,
+        learn_method::Symbol = :hc,
+        score::Symbol = :bic_g,
+        kwargs...
+    )
     data.has_missing &&
         throw(ParameterLearningError("fit_copula_bn requires complete data; use complete_cases(data)"))
     dag !== nothing && return fit_copula_bn(dag, data; score_method)
@@ -650,10 +684,10 @@ Return the implied Gaussian copula correlation matrix ``R`` extracted from the e
 induced joint covariance of `fit.gaussian_bn`.
 """
 function copula_correlation(fit::CopulaBNFit)
-    jt = gaussian_bn_joint(fit.gaussian_bn; variance=:unbiased)
+    jt = gaussian_bn_joint(fit.gaussian_bn; variance = :unbiased)
     Sigma = jt.cov
     p = size(Sigma, 1)
-    sds = Float64[sqrt(max(1e-15, Sigma[i, i])) for i in 1:p]
+    sds = Float64[sqrt(max(1.0e-15, Sigma[i, i])) for i in 1:p]
     R = Matrix{Float64}(undef, p, p)
     @inbounds for j in 1:p, i in 1:p
         R[i, j] = i == j ? 1.0 : clamp(Sigma[i, j] / (sds[i] * sds[j]), -1.0, 1.0)
@@ -679,15 +713,15 @@ Generate `n` independent continuous observations from a [`CopulaBNFit`](@ref) by
 latent normal scores from `fit.gaussian_bn`, standardising to unit marginal variance,
 applying ``\\Phi``, and inverting each empirical marginal CDF via linear interpolation.
 """
-function sample_copula_bn(fit::CopulaBNFit, n::Integer; rng::AbstractRNG=Xoshiro(1))
-    z_samp = sample_gaussian_bn(fit.gaussian_bn, n; variance=:unbiased, rng=rng)
-    jt = gaussian_bn_joint(fit.gaussian_bn; variance=:unbiased)
+function sample_copula_bn(fit::CopulaBNFit, n::Integer; rng::AbstractRNG = Xoshiro(1))
+    z_samp = sample_gaussian_bn(fit.gaussian_bn, n; variance = :unbiased, rng = rng)
+    jt = gaussian_bn_joint(fit.gaussian_bn; variance = :unbiased)
     n_int, p = size(z_samp.data)
     out = Matrix{Float64}(undef, n_int, p)
     std_norm = Normal(0.0, 1.0)
     @inbounds for j in 1:p
         mu_j = jt.mean[j]
-        sd_j = sqrt(max(1e-15, jt.cov[j, j]))
+        sd_j = sqrt(max(1.0e-15, jt.cov[j, j]))
         sm = fit.sorted_marginals[j]
         for i in 1:n_int
             z_std = (z_samp.data[i, j] - mu_j) / sd_j

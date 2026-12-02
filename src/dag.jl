@@ -93,7 +93,7 @@ self-loop is present. Caller arrays are copied on construction.
 """
 struct BNGraph
     names::Vector{Symbol}
-    name_to_idx::Dict{Symbol,Int}
+    name_to_idx::Dict{Symbol, Int}
     adj::BitMatrix
 
     function BNGraph(names::AbstractVector{Symbol}, adj::AbstractMatrix{Bool})
@@ -105,7 +105,7 @@ struct BNGraph
         bm = BitMatrix(adj)
         is_acyclic(bm) ||
             throw(StructureLearningError("directed graph contains a cycle or self-loop"))
-        n2i = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(names))
+        n2i = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(names))
         return new(collect(Symbol, names), n2i, bm)
     end
 end
@@ -117,7 +117,7 @@ end
 function BNGraph(names::AbstractVector{Symbol}, edges::AbstractVector)
     n = length(names)
     allunique(names) || throw(ArgumentError("node names must be distinct, got $names"))
-    n2i = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(names))
+    n2i = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(names))
     adj = falses(n, n)
     for e in edges
         u_raw, v_raw = e isa Pair ? (e.first, e.second) : (e[1], e[2])
@@ -155,7 +155,7 @@ while a reversible undirected edge `u - v` has `adj[u, v] == true && adj[v, u] =
 """
 struct CPDAG
     names::Vector{Symbol}
-    name_to_idx::Dict{Symbol,Int}
+    name_to_idx::Dict{Symbol, Int}
     adj::BitMatrix
 
     function CPDAG(names::AbstractVector{Symbol}, adj::AbstractMatrix{Bool})
@@ -169,7 +169,7 @@ struct CPDAG
             bm[i, i] &&
                 throw(StructureLearningError("CPDAG cannot contain self-loop on :$(names[i])"))
         end
-        n2i = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(names))
+        n2i = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(names))
         return new(collect(Symbol, names), n2i, bm)
     end
 end
@@ -186,14 +186,14 @@ end
 # 3. Graph Inspection & Structural Primitives
 # ==============================================================================
 
-function _node_idx(g::Union{BNGraph,CPDAG}, v::Integer)
+function _node_idx(g::Union{BNGraph, CPDAG}, v::Integer)
     idx = Int(v)
     (1 <= idx <= length(g.names)) ||
         throw(ArgumentError("node index $idx out of bounds 1:$(length(g.names))"))
     return idx
 end
 
-function _node_idx(g::Union{BNGraph,CPDAG}, v::Symbol)
+function _node_idx(g::Union{BNGraph, CPDAG}, v::Symbol)
     idx = get(g.name_to_idx, v, 0)
     idx == 0 && throw(ArgumentError("unknown node :$v (available: $(g.names))"))
     return idx
@@ -204,14 +204,14 @@ end
 
 Return the number of nodes in a [`BNGraph`](@ref) or [`CPDAG`](@ref).
 """
-n_nodes(g::Union{BNGraph,CPDAG}) = length(g.names)
+n_nodes(g::Union{BNGraph, CPDAG}) = length(g.names)
 
 """
     node_names(g) -> Vector{Symbol}
 
 Return a copy of the ordered node names of `g`.
 """
-node_names(g::Union{BNGraph,CPDAG}) = copy(g.names)
+node_names(g::Union{BNGraph, CPDAG}) = copy(g.names)
 
 """
     has_edge(g::BNGraph, u, v) -> Bool
@@ -219,7 +219,7 @@ node_names(g::Union{BNGraph,CPDAG}) = copy(g.names)
 
 Return `true` if `g` contains the edge `u -> v` (or, for a `CPDAG`, `u -> v` or `u - v`).
 """
-function Graphs.has_edge(g::Union{BNGraph,CPDAG}, u, v)
+function Graphs.has_edge(g::Union{BNGraph, CPDAG}, u, v)
     return g.adj[_node_idx(g, u), _node_idx(g, v)]
 end
 
@@ -230,7 +230,7 @@ Return all directed edges `u => v` of `g` in canonical node-index order.
 """
 function edges_list(g::BNGraph)
     n = length(g.names)
-    out = Pair{Symbol,Symbol}[]
+    out = Pair{Symbol, Symbol}[]
     @inbounds for u in 1:n, v in 1:n
         g.adj[u, v] && push!(out, g.names[u] => g.names[v])
     end
@@ -261,7 +261,7 @@ Return all compelled (strictly directed) edges `u => v` of `c`.
 """
 function directed_edges(c::CPDAG)
     n = length(c.names)
-    out = Pair{Symbol,Symbol}[]
+    out = Pair{Symbol, Symbol}[]
     @inbounds for u in 1:n, v in 1:n
         (c.adj[u, v] && !c.adj[v, u]) && push!(out, c.names[u] => c.names[v])
     end
@@ -275,7 +275,7 @@ Return all reversible (undirected) edges `u => v` (with `idx(u) < idx(v)`) of `c
 """
 function undirected_edges(c::CPDAG)
     n = length(c.names)
-    out = Pair{Symbol,Symbol}[]
+    out = Pair{Symbol, Symbol}[]
     @inbounds for u in 1:n, v in (u + 1):n
         (c.adj[u, v] && c.adj[v, u]) && push!(out, c.names[u] => c.names[v])
     end
@@ -463,7 +463,7 @@ remove ``Z``, and check whether any path connects ``X`` to ``Y``.
 
 `x`, `y`, and `z` may each be a single node (`Symbol` or `Int`) or a collection of nodes.
 """
-function d_separated(g::BNGraph, x, y, z=Symbol[])
+function d_separated(g::BNGraph, x, y, z = Symbol[])
     xs = _resolve_node_set(g, x)
     ys = _resolve_node_set(g, y)
     zs = _resolve_node_set(g, z)
@@ -540,7 +540,7 @@ non-adjacent, and `idx(u) < idx(w)`.
 """
 function v_structures(g::BNGraph)
     n = length(g.names)
-    out = Tuple{Symbol,Symbol,Symbol}[]
+    out = Tuple{Symbol, Symbol, Symbol}[]
     @inbounds for v in 1:n
         pa = _parent_indices(g.adj, v)
         np = length(pa)
@@ -574,11 +574,11 @@ function cpdag(g::BNGraph)
     end
 
     # Order all edges (x, y) by ascending rank(y), then descending rank(x)
-    edges = Tuple{Int,Int}[]
+    edges = Tuple{Int, Int}[]
     @inbounds for y in 1:n, x in 1:n
         g.adj[x, y] && push!(edges, (x, y))
     end
-    sort!(edges; by=e -> (rank_of[e[2]], -rank_of[e[1]]))
+    sort!(edges; by = e -> (rank_of[e[2]], -rank_of[e[1]]))
 
     # Edge labels: 0 = unknown, 1 = compelled, 2 = reversible
     labels = zeros(Int8, n, n)
@@ -721,7 +721,7 @@ end
 # 5. Structural Evaluation Metrics (SHD, F1)
 # ==============================================================================
 
-function _align_adj(g::Union{BNGraph,CPDAG}, target_names::Vector{Symbol})
+function _align_adj(g::Union{BNGraph, CPDAG}, target_names::Vector{Symbol})
     n = length(target_names)
     g.names == target_names && return g.adj
     length(g.names) == n ||
@@ -744,8 +744,10 @@ By default (`cpdag = true`), [`BNGraph`](@ref) inputs are converted to their [`C
 equivalence classes before comparison (matching `bnlearn::shd`), so Markov-equivalent
 DAGs have `SHD == 0`. Pass `cpdag = false` to compare raw directed edges directly.
 """
-function structural_hamming_distance(g1::Union{BNGraph,CPDAG}, g2::Union{BNGraph,CPDAG};
-                                     cpdag::Bool=true)
+function structural_hamming_distance(
+        g1::Union{BNGraph, CPDAG}, g2::Union{BNGraph, CPDAG};
+        cpdag::Bool = true
+    )
     c1 = (cpdag && g1 isa BNGraph) ? BayesianNetworkLearning.cpdag(g1) : g1
     c2 = (cpdag && g2 isa BNGraph) ? BayesianNetworkLearning.cpdag(g2) : g2
     a1 = c1.adj
@@ -767,7 +769,7 @@ Compute edge-level `(; precision, recall, f1, tp, fp, fn)` comparing `learned` a
 `truth`. Set `skeleton = true` to evaluate undirected skeleton recovery ignoring arc
 orientations.
 """
-function dag_f1_score(learned::BNGraph, truth::BNGraph; skeleton::Bool=false)
+function dag_f1_score(learned::BNGraph, truth::BNGraph; skeleton::Bool = false)
     a_l = learned.adj
     a_t = _align_adj(truth, learned.names)
     n = length(learned.names)
@@ -803,5 +805,5 @@ function dag_f1_score(learned::BNGraph, truth::BNGraph; skeleton::Bool=false)
     prec = (tp + fp) == 0 ? 1.0 : tp / (tp + fp)
     rec = (tp + fn) == 0 ? 1.0 : tp / (tp + fn)
     f1 = (prec + rec) == 0.0 ? 0.0 : 2.0 * prec * rec / (prec + rec)
-    return (; precision=prec, recall=rec, f1, tp, fp, fn)
+    return (; precision = prec, recall = rec, f1, tp, fp, fn)
 end

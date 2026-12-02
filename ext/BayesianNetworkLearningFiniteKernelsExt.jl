@@ -1,7 +1,7 @@
 module BayesianNetworkLearningFiniteKernelsExt
 
 using BayesianNetworkLearning: BayesianNetworkLearning, DiscreteBNFit, DiscreteCPT,
-                               ParameterLearningError
+    ParameterLearningError
 using FiniteKernels: FiniteKernels, FiniteAxis, FiniteKernel, cpt
 
 function _exact_rational_table(dcpt::DiscreteCPT)
@@ -12,7 +12,7 @@ function _exact_rational_table(dcpt::DiscreteCPT)
     q = div(length(dcpt.exact_counts), r)
     out = Array{Rational{Int}}(undef, dims)
     has_alpha = any(>(0.0), dcpt.alpha)
-    a_rat = has_alpha ? rationalize(Int, dcpt.alpha[1]; tol=1e-12) : (0 // 1)
+    a_rat = has_alpha ? rationalize(Int, dcpt.alpha[1]; tol = 1.0e-12) : (0 // 1)
     @inbounds for cfg in 1:q
         n_pi = 0 // 1
         for k in 1:r
@@ -25,23 +25,25 @@ function _exact_rational_table(dcpt::DiscreteCPT)
         else
             for k in 1:r
                 out[cfg + (k - 1) * q] = (dcpt.exact_counts[cfg + (k - 1) * q] + a_rat) //
-                                         n_pi
+                    n_pi
             end
         end
     end
     return out
 end
 
-function _cpt_to_finite_kernel(dcpt::DiscreteCPT; exact::Bool=false)
-    p_axes = FiniteAxis[FiniteAxis(p, ps)
-                        for (p, ps) in zip(dcpt.parents, dcpt.parent_states)]
+function _cpt_to_finite_kernel(dcpt::DiscreteCPT; exact::Bool = false)
+    p_axes = FiniteAxis[
+        FiniteAxis(p, ps)
+            for (p, ps) in zip(dcpt.parents, dcpt.parent_states)
+    ]
     c_axis = FiniteAxis(dcpt.node, dcpt.states)
     tbl = exact ? _exact_rational_table(dcpt) : dcpt.probs
-    return cpt(p_axes, c_axis, tbl; name=dcpt.node)
+    return cpt(p_axes, c_axis, tbl; name = dcpt.node)
 end
 
-function _bn_to_finite_kernels(fit::DiscreteBNFit; exact::Bool=false)
-    out = Dict{Symbol,FiniteKernel}()
+function _bn_to_finite_kernels(fit::DiscreteBNFit; exact::Bool = false)
+    out = Dict{Symbol, FiniteKernel}()
     for nm in fit.dag.names
         out[nm] = _cpt_to_finite_kernel(fit.cpts[nm]; exact)
     end

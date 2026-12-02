@@ -46,8 +46,8 @@ module BayesianNetworkLearning
 
 using Distributions: Chisq, Dirichlet, Normal, ccdf, cdf, quantile
 using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction, NoIntervention,
-                            apply_action, draw_weights, no_intervention, outcome,
-                            parameter_draws, simulate, with_parameters
+    apply_action, draw_weights, no_intervention, outcome,
+    parameter_draws, simulate, with_parameters
 using Graphs: Graphs
 import Graphs: has_edge
 using LinearAlgebra: Diagonal, I, Symmetric, cholesky, dot, eigen, issuccess, norm, qr
@@ -60,19 +60,19 @@ using Tables: Tables
 
 # Exceptions
 export BNLearningError, StructureLearningError, ParameterLearningError,
-       MissingBNLearningExtensionError
+    MissingBNLearningExtensionError
 
 # Data representations & discretisation
 export DiscreteDataset, ContinuousDataset, HybridDataset, DiscretizationResult
 export n_observations, n_variables, variable_names, variable_states, is_complete,
-       complete_cases, discretize_data
+    complete_cases, discretize_data
 
 # DAG & equivalence-class primitives
 export BNGraph, CPDAG
 export is_acyclic, n_nodes, node_names, has_edge, edges_list, n_edges,
-       directed_edges, undirected_edges, parents, children, ancestors, descendants,
-       topological_order, markov_blanket, moral_graph, d_separated, v_structures,
-       cpdag, cpdag_to_dag, markov_equivalent, structural_hamming_distance, dag_f1_score
+    directed_edges, undirected_edges, parents, children, ancestors, descendants,
+    topological_order, markov_blanket, moral_graph, d_separated, v_structures,
+    cpdag, cpdag_to_dag, markov_equivalent, structural_hamming_distance, dag_f1_score
 
 # Decomposable network scoring
 export local_score, bn_score
@@ -80,18 +80,18 @@ export local_score, bn_score
 # Conditional independence & structure learning
 export CITestResult, StructureLearningResult, ArcStrengthResult
 export ci_test, learn_hc, learn_tabu, learn_ges, learn_pc,
-       bootstrap_structure, averaged_network
+    bootstrap_structure, averaged_network
 
 # Discrete parameter learning, EM & inference
 export DiscreteCPT, DiscreteBNFit
 export fit_bn_mle, fit_bn_bayes, update_bn_bayes, fit_bn_em,
-       bn_loglikelihood, bn_marginal, bn_joint_distribution, predict_node, sample_bn
+    bn_loglikelihood, bn_marginal, bn_joint_distribution, predict_node, sample_bn
 
 # Continuous Linear-Gaussian, Hybrid CLG & Gaussian Copula BNs
 export GaussianNodeFit, GaussianBNFit, CLGNodeFit, CLGBNFit, CopulaBNFit
 export fit_gaussian_bn, gaussian_bn_joint, gaussian_loglikelihood, sample_gaussian_bn,
-       fit_clg_bn, clg_loglikelihood, sample_clg_bn,
-       fit_copula_bn, copula_correlation, sample_copula_bn
+    fit_clg_bn, clg_loglikelihood, sample_clg_bn,
+    fit_copula_bn, copula_correlation, sample_copula_bn
 
 # Credal Bayesian networks & Imprecise Dirichlet Model
 export CredalCPT, CredalBNFit, CredalMarginalResult
@@ -100,9 +100,9 @@ export fit_credal_bn, credal_extreme_points, credal_marginal_bounds
 # Ecosystem adapters & weak-dependency extension stubs
 export BNInterventionAction, BNDecisionModel
 export to_bayes_model, from_bayes_model,
-       cpt_to_finite_kernel, bn_to_finite_kernels,
-       to_credal_set, credal_marginal_set,
-       discretization_coarsening_bound
+    cpt_to_finite_kernel, bn_to_finite_kernels,
+    to_credal_set, credal_marginal_set,
+    discretization_coarsening_bound
 
 include("errors.jl")
 include("data.jl")

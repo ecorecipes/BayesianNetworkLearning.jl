@@ -55,7 +55,9 @@ struct MissingBNLearningExtensionError <: BNLearningError
 end
 
 function Base.showerror(io::IO, e::MissingBNLearningExtensionError)
-    print(io, "MissingBNLearningExtensionError: `", e.fn, "` requires optional package `",
-          e.pkg, "`; run `using ", e.pkg, "` first.")
+    print(
+        io, "MissingBNLearningExtensionError: `", e.fn, "` requires optional package `",
+        e.pkg, "`; run `using ", e.pkg, "` first."
+    )
     return nothing
 end

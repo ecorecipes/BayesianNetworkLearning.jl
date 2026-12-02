@@ -27,8 +27,10 @@ struct CITestResult
     alpha::Float64
 end
 
-function _discrete_ci_test(data::DiscreteDataset, xi::Int, yi::Int, zi::Vector{Int},
-                           test::Symbol, alpha::Float64)
+function _discrete_ci_test(
+        data::DiscreteDataset, xi::Int, yi::Int, zi::Vector{Int},
+        test::Symbol, alpha::Float64
+    )
     data.has_missing &&
         throw(ParameterLearningError("ci_test requires complete data; use complete_cases(data)"))
     test in (:g2, :mi, :x2) ||
@@ -45,7 +47,7 @@ function _discrete_ci_test(data::DiscreteDataset, xi::Int, yi::Int, zi::Vector{I
     end
 
     # Sparse per-conditioning-stratum rx × ry contingency table
-    strata = Dict{Int,Matrix{Int}}()
+    strata = Dict{Int, Matrix{Int}}()
     @inbounds for i in 1:n
         zcfg = 1
         for k in eachindex(zi)
@@ -63,15 +65,17 @@ function _discrete_ci_test(data::DiscreteDataset, xi::Int, yi::Int, zi::Vector{I
     for tab in values(strata)
         nz = sum(tab)
         nz == 0 && continue
-        mx = vec(sum(tab; dims=2))
-        my = vec(sum(tab; dims=1))
+        mx = vec(sum(tab; dims = 2))
+        my = vec(sum(tab; dims = 1))
         if test === :g2 || test === :mi
             @inbounds for b in 1:ry, a in 1:rx
                 c = tab[a, b]
                 if c > 0
                     stat += 2.0 * c *
-                            log((Float64(c) * Float64(nz)) /
-                                (Float64(mx[a]) * Float64(my[b])))
+                        log(
+                        (Float64(c) * Float64(nz)) /
+                            (Float64(mx[a]) * Float64(my[b]))
+                    )
                 end
             end
         else # :x2
@@ -87,9 +91,11 @@ function _discrete_ci_test(data::DiscreteDataset, xi::Int, yi::Int, zi::Vector{I
     stat = max(0.0, stat)
     df = Float64((rx - 1) * (ry - 1) * qz)
     pval = df <= 0.0 ? 1.0 : ccdf(Chisq(df), stat)
-    return CITestResult(data.names[xi], data.names[yi],
-                        Symbol[data.names[k] for k in zi],
-                        test, stat, df, pval, pval > alpha, alpha)
+    return CITestResult(
+        data.names[xi], data.names[yi],
+        Symbol[data.names[k] for k in zi],
+        test, stat, df, pval, pval > alpha, alpha
+    )
 end
 
 function _partial_correlation(data::ContinuousDataset, xi::Int, yi::Int, zi::Vector{Int})
@@ -97,7 +103,7 @@ function _partial_correlation(data::ContinuousDataset, xi::Int, yi::Int, zi::Vec
     x = view(data.data, :, xi)
     y = view(data.data, :, yi)
     if isempty(zi)
-        return clamp(cor(x, y), -1.0 + 1e-15, 1.0 - 1e-15)
+        return clamp(cor(x, y), -1.0 + 1.0e-15, 1.0 - 1.0e-15)
     end
     nz = length(zi)
     A = Matrix{Float64}(undef, n, nz + 1)
@@ -114,12 +120,14 @@ function _partial_correlation(data::ContinuousDataset, xi::Int, yi::Int, zi::Vec
     ry = y .- A * by
     nx = norm(rx)
     ny = norm(ry)
-    (nx <= 1e-15 || ny <= 1e-15) && return 0.0
-    return clamp(dot(rx, ry) / (nx * ny), -1.0 + 1e-15, 1.0 - 1e-15)
+    (nx <= 1.0e-15 || ny <= 1.0e-15) && return 0.0
+    return clamp(dot(rx, ry) / (nx * ny), -1.0 + 1.0e-15, 1.0 - 1.0e-15)
 end
 
-function _gaussian_ci_test(data::ContinuousDataset, xi::Int, yi::Int, zi::Vector{Int},
-                           test::Symbol, alpha::Float64)
+function _gaussian_ci_test(
+        data::ContinuousDataset, xi::Int, yi::Int, zi::Vector{Int},
+        test::Symbol, alpha::Float64
+    )
     data.has_missing &&
         throw(ParameterLearningError("ci_test requires complete data; use complete_cases(data)"))
     test === :fisher_z ||
@@ -127,16 +135,20 @@ function _gaussian_ci_test(data::ContinuousDataset, xi::Int, yi::Int, zi::Vector
     n = size(data.data, 1)
     df_eff = n - length(zi) - 3
     if df_eff <= 0
-        return CITestResult(data.names[xi], data.names[yi],
-                            Symbol[data.names[k] for k in zi],
-                            :fisher_z, 0.0, Float64(df_eff), 1.0, true, alpha)
+        return CITestResult(
+            data.names[xi], data.names[yi],
+            Symbol[data.names[k] for k in zi],
+            :fisher_z, 0.0, Float64(df_eff), 1.0, true, alpha
+        )
     end
     r = _partial_correlation(data, xi, yi, zi)
     zstat = sqrt(Float64(df_eff)) * atanh(r)
     pval = 2.0 * ccdf(Normal(0.0, 1.0), abs(zstat))
-    return CITestResult(data.names[xi], data.names[yi],
-                        Symbol[data.names[k] for k in zi],
-                        :fisher_z, zstat, Float64(df_eff), pval, pval > alpha, alpha)
+    return CITestResult(
+        data.names[xi], data.names[yi],
+        Symbol[data.names[k] for k in zi],
+        :fisher_z, zstat, Float64(df_eff), pval, pval > alpha, alpha
+    )
 end
 
 """
@@ -151,8 +163,10 @@ Test conditional independence ``X \\perp Y \\mid Z`` on `data` at significance l
 - For [`ContinuousDataset`](@ref): `:fisher_z` (Fisher's ``z``-transformed partial
   correlation, default, matching `bnlearn::ci.test(..., test="zf")`).
 """
-function ci_test(data::DiscreteDataset, x, y, z=Symbol[];
-                 test::Symbol=:auto, alpha::Real=0.05)
+function ci_test(
+        data::DiscreteDataset, x, y, z = Symbol[];
+        test::Symbol = :auto, alpha::Real = 0.05
+    )
     (0.0 < alpha < 1.0) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
     xi = _var_index(data, x)
     yi = _var_index(data, y)
@@ -164,8 +178,10 @@ function ci_test(data::DiscreteDataset, x, y, z=Symbol[];
     return _discrete_ci_test(data, xi, yi, zi, t, Float64(alpha))
 end
 
-function ci_test(data::ContinuousDataset, x, y, z=Symbol[];
-                 test::Symbol=:auto, alpha::Real=0.05)
+function ci_test(
+        data::ContinuousDataset, x, y, z = Symbol[];
+        test::Symbol = :auto, alpha::Real = 0.05
+    )
     (0.0 < alpha < 1.0) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
     xi = _var_index(data, x)
     yi = _var_index(data, y)
@@ -201,22 +217,28 @@ struct StructureLearningResult
     algorithm::Symbol
     n_evals::Int
     n_steps::Int
-    sepsets::Union{Nothing,Dict{Tuple{Int,Int},Vector{Int}}}
-    metadata::Dict{Symbol,Any}
+    sepsets::Union{Nothing, Dict{Tuple{Int, Int}, Vector{Int}}}
+    metadata::Dict{Symbol, Any}
 end
 
 # Forwarding convenience methods so StructureLearningResult works directly wherever BNGraph does
 cpdag(res::StructureLearningResult) = res.cpdag
-function structural_hamming_distance(a::StructureLearningResult, b::StructureLearningResult;
-                                     kw...)
+function structural_hamming_distance(
+        a::StructureLearningResult, b::StructureLearningResult;
+        kw...
+    )
     return structural_hamming_distance(a.dag, b.dag; kw...)
 end
-function structural_hamming_distance(a::StructureLearningResult, b::Union{BNGraph,CPDAG};
-                                     kw...)
+function structural_hamming_distance(
+        a::StructureLearningResult, b::Union{BNGraph, CPDAG};
+        kw...
+    )
     return structural_hamming_distance(a.dag, b; kw...)
 end
-function structural_hamming_distance(a::Union{BNGraph,CPDAG}, b::StructureLearningResult;
-                                     kw...)
+function structural_hamming_distance(
+        a::Union{BNGraph, CPDAG}, b::StructureLearningResult;
+        kw...
+    )
     return structural_hamming_distance(a, b.dag; kw...)
 end
 function dag_f1_score(a::StructureLearningResult, b::StructureLearningResult; kw...)
@@ -234,28 +256,40 @@ mutable struct _ScoreOracle{D}
     iss_mu::Float64
     iss_w::Float64
     variance::Symbol
-    bge_cache::Union{Nothing,_BGeCache}
-    cache::Dict{Tuple{Int,Vector{Int}},Float64}
+    bge_cache::Union{Nothing, _BGeCache}
+    cache::Dict{Tuple{Int, Vector{Int}}, Float64}
     n_evals::Int
 end
 
-function _make_oracle(data::DiscreteDataset, score::Symbol, iss::Float64,
-                      iss_mu::Float64, iss_w::Float64, variance::Symbol)
-    return _ScoreOracle(data, score, iss, iss_mu, iss_w, variance, nothing,
-                        Dict{Tuple{Int,Vector{Int}},Float64}(), 0)
+function _make_oracle(
+        data::DiscreteDataset, score::Symbol, iss::Float64,
+        iss_mu::Float64, iss_w::Float64, variance::Symbol
+    )
+    return _ScoreOracle(
+        data, score, iss, iss_mu, iss_w, variance, nothing,
+        Dict{Tuple{Int, Vector{Int}}, Float64}(), 0
+    )
 end
 
-function _make_oracle(data::ContinuousDataset, score::Symbol, iss::Float64,
-                      iss_mu::Float64, iss_w::Float64, variance::Symbol)
+function _make_oracle(
+        data::ContinuousDataset, score::Symbol, iss::Float64,
+        iss_mu::Float64, iss_w::Float64, variance::Symbol
+    )
     bc = score === :bge ? _build_bge_cache(data, iss_mu, iss_w) : nothing
-    return _ScoreOracle(data, score, iss, iss_mu, iss_w, variance, bc,
-                        Dict{Tuple{Int,Vector{Int}},Float64}(), 0)
+    return _ScoreOracle(
+        data, score, iss, iss_mu, iss_w, variance, bc,
+        Dict{Tuple{Int, Vector{Int}}, Float64}(), 0
+    )
 end
 
-function _make_oracle(data::HybridDataset, score::Symbol, iss::Float64,
-                      iss_mu::Float64, iss_w::Float64, variance::Symbol)
-    return _ScoreOracle(data, score, iss, iss_mu, iss_w, variance, nothing,
-                        Dict{Tuple{Int,Vector{Int}},Float64}(), 0)
+function _make_oracle(
+        data::HybridDataset, score::Symbol, iss::Float64,
+        iss_mu::Float64, iss_w::Float64, variance::Symbol
+    )
+    return _ScoreOracle(
+        data, score, iss, iss_mu, iss_w, variance, nothing,
+        Dict{Tuple{Int, Vector{Int}}, Float64}(), 0
+    )
 end
 
 function _eval_local!(oracle::_ScoreOracle{DiscreteDataset}, node::Int, pa::Vector{Int})
@@ -275,8 +309,10 @@ function _eval_local!(oracle::_ScoreOracle{ContinuousDataset}, node::Int, pa::Ve
     val = get(oracle.cache, key, NaN)
     isnan(val) || return val
     oracle.n_evals += 1
-    v = _gaussian_local_score(node, sp, oracle.data, oracle.score, oracle.iss_mu,
-                              oracle.iss_w, oracle.variance; bge_cache=oracle.bge_cache)
+    v = _gaussian_local_score(
+        node, sp, oracle.data, oracle.score, oracle.iss_mu,
+        oracle.iss_w, oracle.variance; bge_cache = oracle.bge_cache
+    )
     oracle.cache[key] = v
     return v
 end
@@ -340,8 +376,10 @@ function _adj_hash(adj::BitMatrix)
     return hash(adj)
 end
 
-function _perturb_dag!(adj::BitMatrix, bl::BitMatrix, wl::BitMatrix, max_pa::Int,
-                       n_perturb::Int, rng::AbstractRNG)
+function _perturb_dag!(
+        adj::BitMatrix, bl::BitMatrix, wl::BitMatrix, max_pa::Int,
+        n_perturb::Int, rng::AbstractRNG
+    )
     n = size(adj, 1)
     for _ in 1:n_perturb
         for _attempt in 1:25
@@ -376,13 +414,15 @@ end
 # Deterministic tie-breaking tolerance so score-equivalent moves (e.g. u -> v vs v -> u
 # under Gaussian BIC/BGe) that differ only by O(1e-13) BLAS/QR rounding break ties in
 # canonical (u, v) order across ARM64 and x86_64 platforms.
-const _SCORE_TIE_TOL = 1e-10
+const _SCORE_TIE_TOL = 1.0e-10
 
-function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w::Float64,
-                       variance::Symbol, max_parents::Union{Nothing,Int},
-                       blacklist, whitelist, tabu_length::Int, max_tabu_steps::Int,
-                       restarts::Int, perturb::Int, start::Union{Nothing,BNGraph},
-                       max_iter::Int, rng::AbstractRNG, algorithm::Symbol)
+function _hc_tabu_core(
+        data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w::Float64,
+        variance::Symbol, max_parents::Union{Nothing, Int},
+        blacklist, whitelist, tabu_length::Int, max_tabu_steps::Int,
+        restarts::Int, perturb::Int, start::Union{Nothing, BNGraph},
+        max_iter::Int, rng::AbstractRNG, algorithm::Symbol
+    )
     n = n_variables(data)
     bl = _parse_arc_constraints(data, blacklist)
     wl = _parse_arc_constraints(data, whitelist)
@@ -473,7 +513,7 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                     sv_new = _eval_local!(oracle, v, pa_v)
                     delta = sv_new - node_scores[v]
                     if (best_op == 0 && delta > best_delta) ||
-                       (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
+                            (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_op = 1
                         best_u = u
@@ -495,7 +535,7 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                             sv_new = _eval_local!(oracle, v, pa_v_new)
                             delta = sv_new - node_scores[v]
                             if (best_op == 0 && delta > best_delta) ||
-                               (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
+                                    (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                                 best_delta = delta
                                 best_op = 2
                                 best_u = u
@@ -521,9 +561,9 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
                                     push!(pa_u, v)
                                     su_new = _eval_local!(oracle, u, pa_u)
                                     delta = (sv_new - node_scores[v]) +
-                                            (su_new - node_scores[u])
+                                        (su_new - node_scores[u])
                                     if (best_op == 0 && delta > best_delta) ||
-                                       (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
+                                            (best_op != 0 && delta > best_delta + _SCORE_TIE_TOL)
                                         best_delta = delta
                                         best_op = 3
                                         best_u = u
@@ -589,11 +629,15 @@ function _hc_tabu_core(data, score::Symbol, iss::Float64, iss_mu::Float64, iss_w
 
     dag = BNGraph(data.names, global_best_adj)
     cp = cpdag(dag)
-    meta = Dict{Symbol,Any}(:iss => iss, :iss_mu => iss_mu, :iss_w => iss_w,
-                            :variance => variance, :tabu_length => tabu_length,
-                            :restarts => restarts, :max_parents => max_pa)
-    return StructureLearningResult(dag, cp, global_best_score, score, algorithm,
-                                   oracle.n_evals, total_steps, nothing, meta)
+    meta = Dict{Symbol, Any}(
+        :iss => iss, :iss_mu => iss_mu, :iss_w => iss_w,
+        :variance => variance, :tabu_length => tabu_length,
+        :restarts => restarts, :max_parents => max_pa
+    )
+    return StructureLearningResult(
+        dag, cp, global_best_score, score, algorithm,
+        oracle.n_evals, total_steps, nothing, meta
+    )
 end
 
 """
@@ -610,21 +654,25 @@ blacklists/whitelists, and in-degree cap `max_parents`.
 Accepts a [`DiscreteDataset`](@ref), [`ContinuousDataset`](@ref), or
 [`HybridDataset`](@ref).
 """
-function learn_hc(data::Union{DiscreteDataset,ContinuousDataset,HybridDataset};
-                  score::Symbol=:auto, iss::Real=1.0, iss_mu::Real=1.0, iss_w=nothing,
-                  variance::Symbol=:unbiased,
-                  max_parents::Union{Nothing,Int}=nothing,
-                  blacklist=Pair{Symbol,Symbol}[],
-                  whitelist=Pair{Symbol,Symbol}[],
-                  tabu_length::Int=0, max_tabu_steps::Int=0,
-                  restarts::Int=0, perturb::Int=2,
-                  start::Union{Nothing,BNGraph}=nothing,
-                  max_iter::Int=10_000, rng::AbstractRNG=Xoshiro(1))
+function learn_hc(
+        data::Union{DiscreteDataset, ContinuousDataset, HybridDataset};
+        score::Symbol = :auto, iss::Real = 1.0, iss_mu::Real = 1.0, iss_w = nothing,
+        variance::Symbol = :unbiased,
+        max_parents::Union{Nothing, Int} = nothing,
+        blacklist = Pair{Symbol, Symbol}[],
+        whitelist = Pair{Symbol, Symbol}[],
+        tabu_length::Int = 0, max_tabu_steps::Int = 0,
+        restarts::Int = 0, perturb::Int = 2,
+        start::Union{Nothing, BNGraph} = nothing,
+        max_iter::Int = 10_000, rng::AbstractRNG = Xoshiro(1)
+    )
     sc = score === :auto ? _default_score(data) : score
     aw = iss_w === nothing ? Float64(n_variables(data) + 2) : Float64(iss_w)
-    return _hc_tabu_core(data, sc, Float64(iss), Float64(iss_mu), aw, variance,
-                         max_parents, blacklist, whitelist, tabu_length, max_tabu_steps,
-                         restarts, perturb, start, max_iter, rng, :hc)
+    return _hc_tabu_core(
+        data, sc, Float64(iss), Float64(iss_mu), aw, variance,
+        max_parents, blacklist, whitelist, tabu_length, max_tabu_steps,
+        restarts, perturb, start, max_iter, rng, :hc
+    )
 end
 
 """
@@ -635,24 +683,28 @@ Learn a Bayesian network DAG via Tabu Search (extending greedy hill-climbing wit
 fixed-length tabu list of visited DAG states to escape local optima). Accepts the same
 keyword arguments as [`learn_hc`](@ref).
 """
-function learn_tabu(data::Union{DiscreteDataset,ContinuousDataset,HybridDataset};
-                    score::Symbol=:auto, iss::Real=1.0, iss_mu::Real=1.0, iss_w=nothing,
-                    variance::Symbol=:unbiased,
-                    max_parents::Union{Nothing,Int}=nothing,
-                    blacklist=Pair{Symbol,Symbol}[],
-                    whitelist=Pair{Symbol,Symbol}[],
-                    tabu_length::Int=10, max_tabu_steps::Int=10,
-                    restarts::Int=0, perturb::Int=2,
-                    start::Union{Nothing,BNGraph}=nothing,
-                    max_iter::Int=10_000, rng::AbstractRNG=Xoshiro(1))
+function learn_tabu(
+        data::Union{DiscreteDataset, ContinuousDataset, HybridDataset};
+        score::Symbol = :auto, iss::Real = 1.0, iss_mu::Real = 1.0, iss_w = nothing,
+        variance::Symbol = :unbiased,
+        max_parents::Union{Nothing, Int} = nothing,
+        blacklist = Pair{Symbol, Symbol}[],
+        whitelist = Pair{Symbol, Symbol}[],
+        tabu_length::Int = 10, max_tabu_steps::Int = 10,
+        restarts::Int = 0, perturb::Int = 2,
+        start::Union{Nothing, BNGraph} = nothing,
+        max_iter::Int = 10_000, rng::AbstractRNG = Xoshiro(1)
+    )
     tabu_length >= 1 || throw(ArgumentError("tabu_length must be >= 1, got $tabu_length"))
     max_tabu_steps >= 1 ||
         throw(ArgumentError("max_tabu_steps must be >= 1, got $max_tabu_steps"))
     sc = score === :auto ? _default_score(data) : score
     aw = iss_w === nothing ? Float64(n_variables(data) + 2) : Float64(iss_w)
-    return _hc_tabu_core(data, sc, Float64(iss), Float64(iss_mu), aw, variance,
-                         max_parents, blacklist, whitelist, tabu_length, max_tabu_steps,
-                         restarts, perturb, start, max_iter, rng, :tabu)
+    return _hc_tabu_core(
+        data, sc, Float64(iss), Float64(iss_mu), aw, variance,
+        max_parents, blacklist, whitelist, tabu_length, max_tabu_steps,
+        restarts, perturb, start, max_iter, rng, :tabu
+    )
 end
 
 # ==============================================================================
@@ -671,8 +723,10 @@ function _is_clique(cadj::BitMatrix, nodes::Vector{Int})
     return true
 end
 
-function _all_semidirected_paths_blocked(cadj::BitMatrix, src::Int, dst::Int,
-                                         blocked_nodes::Vector{Int})
+function _all_semidirected_paths_blocked(
+        cadj::BitMatrix, src::Int, dst::Int,
+        blocked_nodes::Vector{Int}
+    )
     n = size(cadj, 1)
     blocked = falses(n)
     for b in blocked_nodes
@@ -708,8 +762,10 @@ function _subsets_up_to(items::Vector{Int}, max_k::Int)
     return out
 end
 
-function _collect_combos!(out::Vector{Vector{Int}}, items::Vector{Int},
-                          sz::Int, start_idx::Int, cur::Vector{Int})
+function _collect_combos!(
+        out::Vector{Vector{Int}}, items::Vector{Int},
+        sz::Int, start_idx::Int, cur::Vector{Int}
+    )
     if length(cur) == sz
         push!(out, copy(cur))
         return nothing
@@ -765,13 +821,15 @@ Equivalence Search (GES)** over [`CPDAG`](@ref) space:
 Requires a score-equivalent scoring criterion (`:bic`, `:bdeu`, `:loglik`, `:bic_g`,
 `:loglik_g`, `:bge`).
 """
-function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
-                   score::Symbol=:auto, iss::Real=1.0, iss_mu::Real=1.0, iss_w=nothing,
-                   variance::Symbol=:unbiased,
-                   max_parents::Union{Nothing,Int}=nothing,
-                   blacklist=Pair{Symbol,Symbol}[],
-                   whitelist=Pair{Symbol,Symbol}[],
-                   max_iter::Int=5_000)
+function learn_ges(
+        data::Union{DiscreteDataset, ContinuousDataset};
+        score::Symbol = :auto, iss::Real = 1.0, iss_mu::Real = 1.0, iss_w = nothing,
+        variance::Symbol = :unbiased,
+        max_parents::Union{Nothing, Int} = nothing,
+        blacklist = Pair{Symbol, Symbol}[],
+        whitelist = Pair{Symbol, Symbol}[],
+        max_iter::Int = 5_000
+    )
     sc = score === :auto ? _default_score(data) : score
     sc in (:bic, :aic, :bdeu, :loglik, :bic_g, :aic_g, :loglik_g, :bge) ||
         throw(ArgumentError("GES requires a score-equivalent discrete or Gaussian score, got :$sc"))
@@ -797,7 +855,7 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
     # --- Phase 1: Forward Equivalence Search (Insert) ---
     for _iter in 1:max_iter
         cadj = cur_cp.adj
-        best_delta = 1e-10
+        best_delta = 1.0e-10
         best_x = 0
         best_y = 0
         best_T = Int[]
@@ -824,9 +882,9 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
                     pa_base = vcat(pa_y, na_union_T)
                     pa_plus = vcat(pa_base, [x])
                     delta = _eval_local!(oracle, y, pa_plus) -
-                            _eval_local!(oracle, y, pa_base)
+                        _eval_local!(oracle, y, pa_base)
                     if (best_x == 0 && delta > best_delta) ||
-                       (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
+                            (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_x = x
                         best_y = y
@@ -853,7 +911,7 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
     # --- Phase 2: Backward Equivalence Search (Delete) ---
     for _iter in 1:max_iter
         cadj = cur_cp.adj
-        best_delta = 1e-10
+        best_delta = 1.0e-10
         best_x = 0
         best_y = 0
         best_H = Int[]
@@ -879,9 +937,9 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
                     append!(pa_wo_x, na_minus_H)
                     pa_with_x = vcat(pa_wo_x, [x])
                     delta = _eval_local!(oracle, y, pa_wo_x) -
-                            _eval_local!(oracle, y, pa_with_x)
+                        _eval_local!(oracle, y, pa_with_x)
                     if (best_x == 0 && delta > best_delta) ||
-                       (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
+                            (best_x != 0 && delta > best_delta + _SCORE_TIE_TOL)
                         best_delta = delta
                         best_x = x
                         best_y = y
@@ -913,10 +971,14 @@ function learn_ges(data::Union{DiscreteDataset,ContinuousDataset};
     for v in 1:n
         final_score += _eval_local!(oracle, v, _parent_indices(cur_dag.adj, v))
     end
-    meta = Dict{Symbol,Any}(:iss => iss, :iss_mu => iss_mu, :iss_w => iss_w,
-                            :variance => variance, :max_parents => max_pa)
-    return StructureLearningResult(cur_dag, cur_cp, final_score, sc, :ges,
-                                   oracle.n_evals, steps, nothing, meta)
+    meta = Dict{Symbol, Any}(
+        :iss => iss, :iss_mu => iss_mu, :iss_w => iss_w,
+        :variance => variance, :max_parents => max_pa
+    )
+    return StructureLearningResult(
+        cur_dag, cur_cp, final_score, sc, :ges,
+        oracle.n_evals, steps, nothing, meta
+    )
 end
 
 # ==============================================================================
@@ -979,7 +1041,7 @@ function _apply_meek_rules!(pdag::BitMatrix)
                     for d in 1:n
                         (d == a || d == b || d == c) && continue
                         if pdag[c, d] && !pdag[d, c] && pdag[d, b] && !pdag[b, d] &&
-                           (pdag[a, d] || pdag[d, a])
+                                (pdag[a, d] || pdag[d, a])
                             orient_ab = true
                             break
                         end
@@ -1035,11 +1097,13 @@ the order-independent **PC-stable** algorithm (Colombo & Maathuis 2014):
 2. Unshielded collider (v-structure) orientation from recorded separating sets.
 3. Meek orientation rules R1–R4 to closure, followed by Dor–Tarsi (1992) DAG extension.
 """
-function learn_pc(data::Union{DiscreteDataset,ContinuousDataset};
-                  test::Symbol=:auto, alpha::Real=0.05,
-                  max_cond_size::Union{Nothing,Int}=nothing,
-                  blacklist=Pair{Symbol,Symbol}[],
-                  whitelist=Pair{Symbol,Symbol}[])
+function learn_pc(
+        data::Union{DiscreteDataset, ContinuousDataset};
+        test::Symbol = :auto, alpha::Real = 0.05,
+        max_cond_size::Union{Nothing, Int} = nothing,
+        blacklist = Pair{Symbol, Symbol}[],
+        whitelist = Pair{Symbol, Symbol}[]
+    )
     (0.0 < alpha < 1.0) || throw(ArgumentError("alpha must lie in (0, 1), got $alpha"))
     n = n_variables(data)
     bl = _parse_arc_constraints(data, blacklist)
@@ -1059,7 +1123,7 @@ function learn_pc(data::Union{DiscreteDataset,ContinuousDataset};
         end
     end
 
-    sepsets = Dict{Tuple{Int,Int},Vector{Int}}()
+    sepsets = Dict{Tuple{Int, Int}, Vector{Int}}()
     n_tests = 0
     max_l = max_cond_size === nothing ? (n - 2) : min(max_cond_size, n - 2)
 
@@ -1070,7 +1134,7 @@ function learn_pc(data::Union{DiscreteDataset,ContinuousDataset};
         frozen_adj = [Int[j for j in 1:n if skel[i, j]] for i in 1:n]
         any_eligible = false
         for i in 1:n
-            length(frozen_adj[i]) - 1 >= ell && (any_eligible=true; break)
+            length(frozen_adj[i]) - 1 >= ell && (any_eligible = true; break)
         end
         any_eligible || break
 
@@ -1087,8 +1151,8 @@ function learn_pc(data::Union{DiscreteDataset,ContinuousDataset};
                 for S in combos
                     n_tests += 1
                     res = data isa DiscreteDataset ?
-                          _discrete_ci_test(data, i, j, S, t_sym, a_f) :
-                          _gaussian_ci_test(data, i, j, S, t_sym, a_f)
+                        _discrete_ci_test(data, i, j, S, t_sym, a_f) :
+                        _gaussian_ci_test(data, i, j, S, t_sym, a_f)
                     if res.independent
                         skel[i, j] = false
                         skel[j, i] = false
@@ -1150,10 +1214,14 @@ function learn_pc(data::Union{DiscreteDataset,ContinuousDataset};
         _fallback_dag_from_pdag(data.names, pdag)
     end
 
-    meta = Dict{Symbol,Any}(:test => t_sym, :alpha => a_f,
-                            :max_cond_size => max_l, :extendable => extendable)
-    return StructureLearningResult(dag, cp, NaN, t_sym, :pc_stable, n_tests, ell,
-                                   sepsets, meta)
+    meta = Dict{Symbol, Any}(
+        :test => t_sym, :alpha => a_f,
+        :max_cond_size => max_l, :extendable => extendable
+    )
+    return StructureLearningResult(
+        dag, cp, NaN, t_sym, :pc_stable, n_tests, ell,
+        sepsets, meta
+    )
 end
 
 function _subsets_of_exact_size(items::Vector{Int}, sz::Int)
@@ -1184,8 +1252,40 @@ struct ArcStrengthResult
     direction::Matrix{Float64}
     n_boot::Int
     method::Symbol
-    arcs::Vector{NamedTuple{(:from, :to, :strength, :direction),
-                            Tuple{Symbol,Symbol,Float64,Float64}}}
+    arcs::Vector{
+        NamedTuple{
+            (:from, :to, :strength, :direction),
+            Tuple{Symbol, Symbol, Float64, Float64},
+        },
+    }
+end
+
+function _run_bootstrap_learner(
+        data::Union{DiscreteDataset, ContinuousDataset},
+        method::Symbol, rng::AbstractRNG; kwargs...
+    )
+    if method === :hc
+        return learn_hc(data; rng = rng, kwargs...)
+    elseif method === :tabu
+        return learn_tabu(data; rng = rng, kwargs...)
+    elseif method === :ges
+        return learn_ges(data; kwargs...)
+    else
+        return learn_pc(data; kwargs...)
+    end
+end
+
+function _run_bootstrap_learner(
+        data::HybridDataset, method::Symbol, rng::AbstractRNG;
+        kwargs...
+    )
+    if method === :hc
+        return learn_hc(data; rng = rng, kwargs...)
+    elseif method === :tabu
+        return learn_tabu(data; rng = rng, kwargs...)
+    else
+        throw(ArgumentError("bootstrap method :$method is not supported for HybridDataset; use :hc or :tabu"))
+    end
 end
 
 """
@@ -1199,12 +1299,17 @@ Nagarajan 2013).
 `method` may be `:hc`, `:tabu`, `:ges`, or `:pc`; remaining `kwargs...` are forwarded to
 the corresponding learner.
 """
-function bootstrap_structure(data::Union{DiscreteDataset,ContinuousDataset,HybridDataset};
-                             n_boot::Int=100, method::Symbol=:hc,
-                             rng::AbstractRNG=Xoshiro(1), kwargs...)
+function bootstrap_structure(
+        data::Union{DiscreteDataset, ContinuousDataset, HybridDataset};
+        n_boot::Int = 100, method::Symbol = :hc,
+        rng::AbstractRNG = Xoshiro(1), kwargs...
+    )
     n_boot >= 1 || throw(ArgumentError("n_boot must be >= 1, got $n_boot"))
     method in (:hc, :tabu, :ges, :pc) ||
         throw(ArgumentError("unknown bootstrap method :$method; expected :hc, :tabu, :ges, or :pc"))
+    if data isa HybridDataset && (method === :ges || method === :pc)
+        throw(ArgumentError("bootstrap method :$method is not supported for HybridDataset; use :hc or :tabu"))
+    end
     n = n_observations(data)
     p = n_variables(data)
     dir_counts = zeros(Int, p, p)
@@ -1215,15 +1320,7 @@ function bootstrap_structure(data::Union{DiscreteDataset,ContinuousDataset,Hybri
             idx_buf[i] = rand(rng, 1:n)
         end
         boot_data = _subset_rows(data, idx_buf)
-        res = if method === :hc
-            learn_hc(boot_data; rng=rng, kwargs...)
-        elseif method === :tabu
-            learn_tabu(boot_data; rng=rng, kwargs...)
-        elseif method === :ges
-            learn_ges(boot_data; kwargs...)
-        else
-            learn_pc(boot_data; kwargs...)
-        end
+        res = _run_bootstrap_learner(boot_data, method, rng; kwargs...)
         @inbounds for u in 1:p, v in 1:p
             res.dag.adj[u, v] && (dir_counts[u, v] += 1)
         end
@@ -1231,8 +1328,10 @@ function bootstrap_structure(data::Union{DiscreteDataset,ContinuousDataset,Hybri
 
     strength = zeros(Float64, p, p)
     direction = zeros(Float64, p, p)
-    arcs = NamedTuple{(:from, :to, :strength, :direction),
-                      Tuple{Symbol,Symbol,Float64,Float64}}[]
+    arcs = NamedTuple{
+        (:from, :to, :strength, :direction),
+        Tuple{Symbol, Symbol, Float64, Float64},
+    }[]
     @inbounds for u in 1:p, v in 1:p
         u == v && continue
         tot = dir_counts[u, v] + dir_counts[v, u]
@@ -1241,12 +1340,16 @@ function bootstrap_structure(data::Union{DiscreteDataset,ContinuousDataset,Hybri
         strength[u, v] = str
         direction[u, v] = dir
         if tot > 0
-            push!(arcs,
-                  (; from=data.names[u], to=data.names[v], strength=str,
-                   direction=dir))
+            push!(
+                arcs,
+                (;
+                    from = data.names[u], to = data.names[v], strength = str,
+                    direction = dir,
+                )
+            )
         end
     end
-    sort!(arcs; by=r -> (-r.strength, -r.direction, String(r.from), String(r.to)))
+    sort!(arcs; by = r -> (-r.strength, -r.direction, String(r.from), String(r.to)))
     return ArcStrengthResult(copy(data.names), strength, direction, n_boot, method, arcs)
 end
 
@@ -1273,7 +1376,7 @@ function _auto_strength_threshold(res::ArcStrengthResult)
             l1 += abs(ecdf_k - step_k)
         end
         # Penalise degenerate thresholds at 0 or 1 lightly
-        score_l1 = l1 / Float64(m) + 1e-9 * abs(t - 0.5)
+        score_l1 = l1 / Float64(m) + 1.0e-9 * abs(t - 0.5)
         if score_l1 < best_l1 && frac_below < 1.0
             best_l1 = score_l1
             best_t = t
@@ -1292,12 +1395,12 @@ order of strength and direction while maintaining acyclicity).
 When `threshold === nothing`, uses an automatic empirical CDF threshold in `[0.5, 1.0]`
 following Scutari & Nagarajan (2013).
 """
-function averaged_network(res::ArcStrengthResult; threshold::Union{Nothing,Real}=nothing)
+function averaged_network(res::ArcStrengthResult; threshold::Union{Nothing, Real} = nothing)
     tau = threshold === nothing ? _auto_strength_threshold(res) : Float64(threshold)
     (isfinite(tau) && 0.0 <= tau <= 1.0) ||
         throw(ArgumentError("threshold must lie in [0, 1], got $threshold"))
     n = length(res.names)
-    n2i = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(res.names))
+    n2i = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(res.names))
     adj = falses(n, n)
     seen_pair = falses(n, n)
     for row in res.arcs
