@@ -1,9 +1,43 @@
 # BayesianNetworkLearning.jl
 
+[![Documentation](https://img.shields.io/badge/docs-dev-blue.svg)](https://ecorecipes.github.io/BayesianNetworkLearning.jl/dev/)
+
 Structure learning, parameter estimation, missing-data Expectation–Maximisation,
 continuous Linear-Gaussian, Conditional Linear Gaussian (CLG) hybrid, nonparametric
 Gaussian copula, and Imprecise Dirichlet Model (IDM) Credal Bayesian networks in
 Julia 1.13 for the `ecorecipes` ecosystem.
+
+Use `BayesianNetworkLearning.jl` to learn causal or probabilistic network structure
+and parameters directly from ecological monitoring datasets — whether discrete,
+continuous, mixed, incomplete, or too small to justify a single sharp prior — and
+hand fitted networks downstream to `BayesianNetworks.jl`, `DecisionAnalysis.jl`, or
+`ResilienceCore.jl`.
+
+## Installation
+
+`BayesianNetworkLearning.jl` requires Julia 1.13 or later. Install via [EcorecipesRegistry](https://github.com/ecorecipes/EcorecipesRegistry):
+
+```julia
+using Pkg
+Pkg.Registry.add(url="https://github.com/ecorecipes/EcorecipesRegistry.git")
+Pkg.add("BayesianNetworkLearning")
+```
+
+## Quick Start
+
+```julia
+using BayesianNetworkLearning, Random
+
+rng = Xoshiro(1)
+rain = rand(rng, [:dry, :wet], 400)
+runoff = [r === :dry ? (rand(rng) < 0.85 ? :low : :high) : (rand(rng) < 0.15 ? :low : :high) for r in rain]
+algae = [u === :low ? (rand(rng) < 0.9 ? :clear : :bloom) : (rand(rng) < 0.1 ? :clear : :bloom) for u in runoff]
+
+ds = DiscreteDataset((; Rain=rain, Runoff=runoff, Algae=algae))
+learned = learn_hc(ds; score=:bic)
+fit = fit_bn_bayes(learned, ds; iss=1.0)
+bn_marginal(fit, :Algae; evidence=Dict(:Rain => :wet))
+```
 
 ## Core Capabilities
 
@@ -42,15 +76,18 @@ Julia 1.13 for the `ecorecipes` ecosystem.
   - `ResilienceCore`: `derivation_events`, `derivation_ledger`, `coarsening_bound` /
     `discretization_coarsening_bound`.
 
-## Installation & Testing
+## Vignettes & Documentation
+
+Browse the [online documentation](https://ecorecipes.github.io/BayesianNetworkLearning.jl/dev/) or read the three ecological case-study vignettes:
+
+1. [Discrete structure learning, equivalence classes, and estuarine water-quality Bayesian networks](https://github.com/ecorecipes/BayesianNetworkLearning.jl/blob/main/vignettes/01_ecology_asia_and_river_water_quality_bn/01_ecology_asia_and_river_water_quality_bn.md) — `learn_hc`, `learn_ges`, `learn_pc`, bootstrap stability, and equivalence classes
+2. [Hybrid Conditional Linear Gaussian networks, nonparametric Gaussian copula BNs, missing-data EM, and discretisation coarsening bounds](https://github.com/ecorecipes/BayesianNetworkLearning.jl/blob/main/vignettes/02_ecology_clg_copula_and_missing_data_em/02_ecology_clg_copula_and_missing_data_em.md) — continuous/hybrid fitting and incomplete monitoring data
+3. [Imprecise Dirichlet Credal Bayesian networks for small-sample conservation decisions](https://github.com/ecorecipes/BayesianNetworkLearning.jl/blob/main/vignettes/03_ecology_credal_bn_conservation_decisions/03_ecology_credal_bn_conservation_decisions.md) — IDM credal sets and decision-making under prior ambiguity
+
+## Development & Testing
 
 ```sh
 julia +1.13 --project -e 'using Pkg; Pkg.instantiate(); Pkg.test()'
-```
-
-## Vignettes & Documentation
-
-```sh
 julia +1.13 scripts/render_vignettes.jl
 julia +1.13 scripts/sync_vignettes.jl
 julia +1.13 --project=docs docs/make.jl --no-deploy
