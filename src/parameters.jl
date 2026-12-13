@@ -545,6 +545,22 @@ function fit_bn_bayes(
     )
 end
 
+function _state_code_map(
+        data_states::Vector{Symbol}, fit_states::Vector{Symbol}, nm::Symbol
+    )
+    cmap = Vector{Int}(undef, length(data_states))
+    for (i, st) in enumerate(data_states)
+        j = findfirst(==(st), fit_states)
+        j === nothing && throw(
+            ParameterLearningError(
+                "unknown state :$st for :$nm (fitted states: $fit_states)"
+            )
+        )
+        cmap[i] = j
+    end
+    return cmap
+end
+
 """
     update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset) -> DiscreteBNFit
 
@@ -566,6 +582,14 @@ function update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset)
         new_data.states[ni] == old.states ||
             throw(ParameterLearningError("state mismatch for :$nm during sequential Bayes update"))
         pa_idxs = Int[_var_index(new_data, p) for p in old.parents]
+        for (k, pnm) in enumerate(old.parents)
+            new_data.states[pa_idxs[k]] == old.parent_states[k] ||
+                throw(
+                    ParameterLearningError(
+                        "parent state mismatch for :$pnm (parent of :$nm) during sequential Bayes update"
+                    )
+                )
+        end
         ec_new = _count_family(ni, pa_idxs, new_data)
         counts_tot = old.counts .+ Float64.(ec_new)
         ec_tot = old.exact_counts === nothing ? nothing : (old.exact_counts .+ ec_new)
@@ -921,6 +945,11 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
     n_obs = n_observations(data)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
     col_map = Int[_var_index(data, nm) for nm in dag.names]
+    code_maps = Vector{Vector{Int}}(undef, n_nodes_g)
+    for v in 1:n_nodes_g
+        nm = dag.names[v]
+        code_maps[v] = _state_code_map(data.states[col_map[v]], fit.cpts[nm].states, nm)
+    end
     strides_list = Vector{Vector{Int}}(undef, n_nodes_g)
     for v in 1:n_nodes_g
         pa = parent_lists[v]
@@ -938,15 +967,25 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
     pattern_cache = Dict{Vector{Int}, Float64}()
     row_buf = Vector{Int}(undef, n_nodes_g)
 
-    @inbounds for i in 1:n_obs
+    for i in 1:n_obs
         has_m = false
         for v in 1:n_nodes_g
             c = data.codes[i, col_map[v]]
-            row_buf[v] = c
-            c == 0 && (has_m = true)
+            if c == 0
+                row_buf[v] = 0
+                has_m = true
+            else
+                cmap = code_maps[v]
+                (1 <= c <= length(cmap)) || throw(
+                    ParameterLearningError(
+                        "out-of-range state code $c for :$(dag.names[v])"
+                    )
+                )
+                row_buf[v] = cmap[c]
+            end
         end
         if !has_m
-            for v in 1:n_nodes_g
+            @inbounds for v in 1:n_nodes_g
                 pa = parent_lists[v]
                 st_vec = strides_list[v]
                 lin = 1
@@ -1085,13 +1124,16 @@ function predict_node(
     r = length(t_states)
     n_obs = n_observations(data)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
-    # Columns present in data (excluding target)
+    # Columns present in data (excluding target), with validated state-code maps
     obs_pairs = Tuple{Int, Int}[]
+    obs_code_maps = Vector{Vector{Int}}()
     for v in eachindex(dag.names)
         v == t_idx && continue
         nm = dag.names[v]
         if haskey(data.name_to_idx, nm)
-            push!(obs_pairs, (v, data.name_to_idx[nm]))
+            col_j = data.name_to_idx[nm]
+            push!(obs_pairs, (v, col_j))
+            push!(obs_code_maps, _state_code_map(data.states[col_j], fit.cpts[nm].states, nm))
         end
     end
 
@@ -1101,8 +1143,19 @@ function predict_node(
     key_buf = Vector{Int}(undef, length(obs_pairs))
 
     for i in 1:n_obs
-        for (k, (_, col_j)) in enumerate(obs_pairs)
-            key_buf[k] = data.codes[i, col_j]
+        for (k, (v_idx, col_j)) in enumerate(obs_pairs)
+            c = data.codes[i, col_j]
+            if c == 0
+                key_buf[k] = 0
+            else
+                cmap = obs_code_maps[k]
+                (1 <= c <= length(cmap)) || throw(
+                    ParameterLearningError(
+                        "out-of-range state code $c for :$(dag.names[v_idx])"
+                    )
+                )
+                key_buf[k] = cmap[c]
+            end
         end
         post = get(cache, key_buf, nothing)
         if post === nothing

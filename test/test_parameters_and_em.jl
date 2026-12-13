@@ -46,6 +46,36 @@
     @test acc > 0.8
     @test size(pred.probs) == (1200, 2)
 
+    # BayesianNetworkLearning-001: holdout data missing a state level (different code mapping)
+    # must remap by label rather than silently mis-indexing; unseen extra state must throw.
+    dag3 = BNGraph([:A, :B], [(:A, :B)])
+    train_tbl = (
+        A = [:high, :high, :low, :low, :mid, :mid, :high, :low, :mid, :high, :low, :mid],
+        B = [:yes, :yes, :no, :no, :yes, :no, :yes, :no, :yes, :yes, :no, :no],
+    )
+    ds_train = DiscreteDataset(train_tbl)
+    fit3 = fit_bn_bayes(dag3, ds_train; iss = 1.0)
+    # Holdout lacks :low, so inferred states are [:high, :mid] (code 2 is :mid, not :low!)
+    holdout_tbl = (A = [:high, :mid, :mid, :high], B = [:yes, :yes, :no, :yes])
+    ds_holdout_inferred = DiscreteDataset(holdout_tbl)
+    @test ds_holdout_inferred.states[1] == [:high, :mid]
+    ds_holdout_explicit = DiscreteDataset(
+        [:A, :B],
+        [[:high, :low, :mid], [:no, :yes]],
+        [1 2; 3 2; 3 1; 1 2],
+    )
+    @test bn_loglikelihood(fit3, ds_holdout_inferred) ≈
+        bn_loglikelihood(fit3, ds_holdout_explicit) atol = 1.0e-12
+    p_inf = predict_node(fit3, :B, ds_holdout_inferred; return_probs = true)
+    p_exp = predict_node(fit3, :B, ds_holdout_explicit; return_probs = true)
+    @test p_inf.probs ≈ p_exp.probs atol = 1.0e-12
+    @test p_inf.predicted == p_exp.predicted
+    # Unseen extra state must raise ParameterLearningError instead of reading out of bounds
+    ds_unseen = DiscreteDataset((A = [:high, :low, :mid, :ultra], B = [:yes, :no, :yes, :yes]))
+    @test_throws ParameterLearningError bn_loglikelihood(fit3, ds_unseen)
+    @test_throws ParameterLearningError predict_node(fit3, :B, ds_unseen)
+    @test_throws ParameterLearningError update_bn_bayes(fit3, ds_holdout_inferred)
+
     # EM on incomplete data (20% missing entries)
     codes_inc = copy(ds.codes)
     for i in 1:size(codes_inc, 1), j in 1:size(codes_inc, 2)
