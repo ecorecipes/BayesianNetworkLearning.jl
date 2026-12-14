@@ -48,6 +48,12 @@ struct CredalBNFit
     structure_metadata::Dict{Symbol, Any}
 end
 
+function node_cpt(fit::CredalBNFit, node::Symbol)
+    haskey(fit.cpts, node) ||
+        throw(ArgumentError("no credal CPT for node :$node (available: $(fit.dag.names))"))
+    return fit.cpts[node]
+end
+
 """
     CredalMarginalResult(node, states, lower, upper, vertices, evidence, s, exact,
                          n_evaluations)

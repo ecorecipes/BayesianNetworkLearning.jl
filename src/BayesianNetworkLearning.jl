@@ -64,8 +64,8 @@ export BNLearningError, StructureLearningError, ParameterLearningError,
 
 # Data representations & discretisation
 export DiscreteDataset, ContinuousDataset, HybridDataset, DiscretizationResult
-export n_observations, n_variables, variable_names, variable_states, is_complete,
-    complete_cases, discretize_data
+export n_observations, n_variables, variable_names, variable_states, variable_values,
+    is_complete, complete_cases, mask_missing, repeat_observations, discretize_data
 
 # DAG & equivalence-class primitives
 export BNGraph, CPDAG
@@ -84,11 +84,13 @@ export ci_test, learn_hc, learn_tabu, learn_ges, learn_pc,
 
 # Discrete parameter learning, EM & inference
 export DiscreteCPT, DiscreteBNFit
+export node_cpt, cpt_probabilities, cpt_states, cpt_parents
 export fit_bn_mle, fit_bn_bayes, update_bn_bayes, fit_bn_em,
     bn_loglikelihood, bn_marginal, bn_joint_distribution, predict_node, sample_bn
 
 # Continuous Linear-Gaussian, Hybrid CLG & Gaussian Copula BNs
 export GaussianNodeFit, GaussianBNFit, CLGNodeFit, CLGBNFit, CopulaBNFit
+export node_fit, clg_regimes
 export fit_gaussian_bn, gaussian_bn_joint, gaussian_loglikelihood, sample_gaussian_bn,
     fit_clg_bn, clg_loglikelihood, sample_clg_bn,
     fit_copula_bn, copula_correlation, sample_copula_bn

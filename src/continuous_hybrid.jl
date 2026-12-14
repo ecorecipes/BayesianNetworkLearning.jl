@@ -250,6 +250,65 @@ struct CLGBNFit
     structure_metadata::Dict{Symbol, Any}
 end
 
+function node_cpt(fit::CLGBNFit, node::Symbol)
+    haskey(fit.discrete_cpts, node) ||
+        throw(ArgumentError("no discrete CPT for node :$node (available: $(collect(keys(fit.discrete_cpts))))"))
+    return fit.discrete_cpts[node]
+end
+
+"""
+    node_fit(fit::CLGBNFit, node::Symbol) -> CLGNodeFit
+    node_fit(fit::GaussianBNFit, node::Symbol) -> GaussianNodeFit
+
+Return the conditional regression fit for continuous `node` from a [`CLGBNFit`](@ref) or
+[`GaussianBNFit`](@ref).
+"""
+function node_fit(fit::CLGBNFit, node::Symbol)
+    haskey(fit.clg_nodes, node) ||
+        throw(ArgumentError("no CLG node fit for :$node (available: $(collect(keys(fit.clg_nodes))))"))
+    return fit.clg_nodes[node]
+end
+
+function node_fit(fit::GaussianBNFit, node::Symbol)
+    haskey(fit.nodes, node) ||
+        throw(ArgumentError("no Gaussian node fit for :$node (available: $(fit.dag.names))"))
+    return fit.nodes[node]
+end
+
+"""
+    clg_regimes(nf::CLGNodeFit) -> Vector{NamedTuple}
+
+Enumerate every discrete-parent configuration (regime) of a [`CLGNodeFit`](@ref) as a
+vector of named tuples `(; config, count, intercept, coefficients, sd)` where `config` is
+a `Vector{Pair{Symbol, Symbol}}` mapping each discrete parent to its state label.
+"""
+function clg_regimes(nf::CLGNodeFit)
+    RegimeT = NamedTuple{
+        (:config, :count, :intercept, :coefficients, :sd),
+        Tuple{Vector{Pair{Symbol, Symbol}}, Int, Float64, Vector{Float64}, Float64},
+    }
+    rows = RegimeT[]
+    lc = length(nf.continuous_parents)
+    for ci in CartesianIndices(nf.intercepts)
+        cfg = Pair{Symbol, Symbol}[]
+        for k in eachindex(nf.discrete_parents)
+            push!(cfg, nf.discrete_parents[k] => nf.discrete_parent_states[k][ci[k]])
+        end
+        coefs = Float64[nf.coefficients[ci, j] for j in 1:lc]
+        push!(
+            rows,
+            (
+                config = cfg,
+                count = nf.counts[ci],
+                intercept = nf.intercepts[ci],
+                coefficients = coefs,
+                sd = nf.sds[ci],
+            ),
+        )
+    end
+    return rows
+end
+
 """
     fit_clg_bn(dag, data::HybridDataset; iss = 0.0) -> CLGBNFit
 

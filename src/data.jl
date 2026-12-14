@@ -479,6 +479,100 @@ function variable_states(d::HybridDataset, v)
 end
 
 """
+    variable_values(data::ContinuousDataset, v) -> Vector{Float64}
+    variable_values(data::DiscreteDataset, v) -> Vector{Union{Missing, Symbol}}
+    variable_values(data::HybridDataset, v)
+
+Return a copy of the column vector for variable `v` (by `Symbol` name or column index).
+For discrete variables, missing entries (`0` codes) are decoded as `missing`.
+"""
+function variable_values(d::ContinuousDataset, v)
+    idx = _var_index(d, v)
+    return copy(d.data[:, idx])
+end
+
+function variable_values(d::DiscreteDataset, v)
+    idx = _var_index(d, v)
+    st = d.states[idx]
+    n = size(d.codes, 1)
+    out = Vector{Union{Missing, Symbol}}(undef, n)
+    @inbounds for i in 1:n
+        c = d.codes[i, idx]
+        out[i] = c == 0 ? missing : st[c]
+    end
+    return out
+end
+
+function variable_values(d::HybridDataset, v)
+    idx = _var_index(d, v)
+    nm = d.names[idx]
+    if d.is_discrete[idx]
+        st = d.discrete_states[nm]
+        cd = d.discrete_codes[nm]
+        out = Vector{Union{Missing, Symbol}}(undef, d.n_obs)
+        @inbounds for i in 1:d.n_obs
+            c = cd[i]
+            out[i] = c == 0 ? missing : st[c]
+        end
+        return out
+    else
+        return copy(d.continuous_values[nm])
+    end
+end
+
+"""
+    mask_missing(data::DiscreteDataset, frac::Real;
+                 rng::AbstractRNG = Xoshiro(1), ensure_observed::Bool = true) -> DiscreteDataset
+
+Return a copy of `data` in which each entry is masked independently as `missing` with
+probability `frac` (`0 <= frac < 1`, MCAR). When `ensure_observed = true`, any row where
+all entries would be masked retains its first originally observed variable.
+"""
+function mask_missing(
+        d::DiscreteDataset, frac::Real;
+        rng::AbstractRNG = Xoshiro(1), ensure_observed::Bool = true
+    )
+    f = Float64(frac)
+    (isfinite(f) && 0.0 <= f < 1.0) ||
+        throw(ArgumentError("missingness fraction must satisfy 0 <= frac < 1, got $frac"))
+    codes = copy(d.codes)
+    n, p = size(codes)
+    for i in 1:n
+        for j in 1:p
+            rand(rng) < f && (codes[i, j] = 0)
+        end
+        if ensure_observed && all(==(0), view(codes, i, :))
+            for j in 1:p
+                if d.codes[i, j] != 0
+                    codes[i, j] = d.codes[i, j]
+                    break
+                end
+            end
+        end
+    end
+    return DiscreteDataset(d.names, d.states, codes)
+end
+
+"""
+    repeat_observations(data::DiscreteDataset, m::Integer) -> DiscreteDataset
+    repeat_observations(data::ContinuousDataset, m::Integer) -> ContinuousDataset
+
+Replicate all rows of `data` vertically `m >= 1` times while preserving variable names and
+state orderings.
+"""
+function repeat_observations(d::DiscreteDataset, m::Integer)
+    mi = Int(m)
+    mi >= 1 || throw(ArgumentError("repeat count m must be >= 1, got $m"))
+    return DiscreteDataset(d.names, d.states, repeat(d.codes, mi, 1))
+end
+
+function repeat_observations(d::ContinuousDataset, m::Integer)
+    mi = Int(m)
+    mi >= 1 || throw(ArgumentError("repeat count m must be >= 1, got $m"))
+    return ContinuousDataset(d.names, repeat(d.data, mi, 1); allow_missing = d.has_missing)
+end
+
+"""
     is_complete(data) -> Bool
 
 Return `true` if `data` contains no missing entries (`0` in discrete codes or `NaN` in

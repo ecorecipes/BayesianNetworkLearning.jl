@@ -8,6 +8,10 @@
 
 """
     DiscreteCPT(node, parents, states, parent_states, probs, counts, exact_counts, alpha)
+    DiscreteCPT(node, states, probs; parents = Symbol[], parent_states = Vector{Symbol}[],
+                counts = nothing, exact_counts = nothing, alpha = nothing)
+    DiscreteCPT(; node, states, probs, parents = Symbol[], parent_states = Vector{Symbol}[],
+                counts = nothing, exact_counts = nothing, alpha = nothing)
 
 Immutable conditional probability table for discrete variable `node` given ordered
 `parents`.
@@ -15,6 +19,10 @@ Immutable conditional probability table for discrete variable `node` given order
 Axis convention (matching `FiniteKernels.cpt` and `BayesianNetworks.bind_cpt`):
 `size(probs) == (length.(parent_states)..., length(states))`, normalised to sum to 1 over
 the **last** axis (a 1D probability vector for a root node).
+
+When constructing a specified (ground-truth or elicited) CPT, prefer the keyword or
+3-argument form, which defaults `counts` and `alpha` to zero arrays matching `size(probs)`
+and `exact_counts` to `nothing`.
 """
 struct DiscreteCPT
     node::Symbol
@@ -59,12 +67,46 @@ struct DiscreteCPT
     end
 end
 
+function DiscreteCPT(;
+        node::Symbol,
+        states::AbstractVector{Symbol},
+        probs::AbstractArray{<:Real},
+        parents::AbstractVector{Symbol} = Symbol[],
+        parent_states::AbstractVector{<:AbstractVector{Symbol}} = Vector{Symbol}[],
+        counts::Union{Nothing, AbstractArray{<:Real}} = nothing,
+        exact_counts::Union{Nothing, AbstractArray{<:Integer}} = nothing,
+        alpha::Union{Nothing, AbstractArray{<:Real}} = nothing,
+    )
+    c = counts === nothing ? zeros(Float64, size(probs)) : counts
+    a = alpha === nothing ? zeros(Float64, size(probs)) : alpha
+    return DiscreteCPT(node, parents, states, parent_states, probs, c, exact_counts, a)
+end
+
+function DiscreteCPT(
+        node::Symbol,
+        states::AbstractVector{Symbol},
+        probs::AbstractArray{<:Real};
+        parents::AbstractVector{Symbol} = Symbol[],
+        parent_states::AbstractVector{<:AbstractVector{Symbol}} = Vector{Symbol}[],
+        counts::Union{Nothing, AbstractArray{<:Real}} = nothing,
+        exact_counts::Union{Nothing, AbstractArray{<:Integer}} = nothing,
+        alpha::Union{Nothing, AbstractArray{<:Real}} = nothing,
+    )
+    return DiscreteCPT(;
+        node, states, probs, parents, parent_states, counts, exact_counts, alpha
+    )
+end
+
 """
+    DiscreteBNFit(dag, cpts; method = :specified, iss = 0.0, n_obs = 0, loglik = 0.0,
+                  em_history = Float64[], em_objective_history = Float64[],
+                  converged = true, structure_metadata = Dict{Symbol, Any}())
+    DiscreteBNFit(; dag, cpts, ...)
     DiscreteBNFit(dag, cpts, method, iss, n_obs, loglik, em_history,
                   em_objective_history, converged, structure_metadata)
 
 Immutable fitted discrete Bayesian network combining a [`BNGraph`](@ref) with learned
-[`DiscreteCPT`](@ref)s for every node.
+or specified [`DiscreteCPT`](@ref)s for every node.
 """
 struct DiscreteBNFit
     dag::BNGraph
@@ -78,6 +120,87 @@ struct DiscreteBNFit
     converged::Bool
     structure_metadata::Dict{Symbol, Any}
 end
+
+function DiscreteBNFit(
+        dag::BNGraph,
+        cpts::AbstractDict{Symbol, DiscreteCPT};
+        method::Symbol = :specified,
+        iss::Real = 0.0,
+        n_obs::Integer = 0,
+        loglik::Real = 0.0,
+        em_history::AbstractVector{<:Real} = Float64[],
+        em_objective_history::AbstractVector{<:Real} = Float64[],
+        converged::Bool = true,
+        structure_metadata::AbstractDict = Dict{Symbol, Any}(),
+    )
+    cpt_dict = Dict{Symbol, DiscreteCPT}()
+    for nm in dag.names
+        haskey(cpts, nm) ||
+            throw(ParameterLearningError("missing DiscreteCPT for node :$nm"))
+        cpt_dict[nm] = cpts[nm]
+    end
+    smeta = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(structure_metadata))
+    return DiscreteBNFit(
+        dag, cpt_dict, method, Float64(iss), Int(n_obs), Float64(loglik),
+        Float64[Float64(x) for x in em_history],
+        Float64[Float64(x) for x in em_objective_history],
+        converged, smeta,
+    )
+end
+
+function DiscreteBNFit(;
+        dag::BNGraph,
+        cpts::AbstractDict{Symbol, DiscreteCPT},
+        method::Symbol = :specified,
+        iss::Real = 0.0,
+        n_obs::Integer = 0,
+        loglik::Real = 0.0,
+        em_history::AbstractVector{<:Real} = Float64[],
+        em_objective_history::AbstractVector{<:Real} = Float64[],
+        converged::Bool = true,
+        structure_metadata::AbstractDict = Dict{Symbol, Any}(),
+    )
+    return DiscreteBNFit(
+        dag, cpts;
+        method, iss, n_obs, loglik, em_history, em_objective_history, converged,
+        structure_metadata,
+    )
+end
+
+"""
+    node_cpt(fit::DiscreteBNFit, node::Symbol) -> DiscreteCPT
+    node_cpt(fit::CLGBNFit, node::Symbol) -> DiscreteCPT
+    node_cpt(fit::CredalBNFit, node::Symbol) -> CredalCPT
+
+Return the conditional probability table for `node` from a fitted Bayesian network,
+throwing an `ArgumentError` if `node` has no discrete CPT in `fit`.
+"""
+function node_cpt(fit::DiscreteBNFit, node::Symbol)
+    haskey(fit.cpts, node) ||
+        throw(ArgumentError("no CPT for node :$node (available: $(fit.dag.names))"))
+    return fit.cpts[node]
+end
+
+"""
+    cpt_probabilities(cpt::DiscreteCPT) -> Array{Float64}
+
+Return a copy of the conditional probability array stored in `cpt`.
+"""
+cpt_probabilities(cpt::DiscreteCPT) = copy(cpt.probs)
+
+"""
+    cpt_states(cpt::DiscreteCPT) -> Vector{Symbol}
+
+Return a copy of the ordered state labels of `cpt`.
+"""
+cpt_states(cpt::DiscreteCPT) = copy(cpt.states)
+
+"""
+    cpt_parents(cpt::DiscreteCPT) -> Vector{Symbol}
+
+Return a copy of the ordered parent variable names of `cpt`.
+"""
+cpt_parents(cpt::DiscreteCPT) = copy(cpt.parents)
 
 # ==============================================================================
 # 2. Exact Factor Algebra & Variable Elimination Engine
