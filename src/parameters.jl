@@ -8,6 +8,10 @@
 
 """
     DiscreteCPT(node, parents, states, parent_states, probs, counts, exact_counts, alpha)
+    DiscreteCPT(node, states, probs; parents = Symbol[], parent_states = Vector{Symbol}[],
+                counts = nothing, exact_counts = nothing, alpha = nothing)
+    DiscreteCPT(; node, states, probs, parents = Symbol[], parent_states = Vector{Symbol}[],
+                counts = nothing, exact_counts = nothing, alpha = nothing)
 
 Immutable conditional probability table for discrete variable `node` given ordered
 `parents`.
@@ -15,6 +19,10 @@ Immutable conditional probability table for discrete variable `node` given order
 Axis convention (matching `FiniteKernels.cpt` and `BayesianNetworks.bind_cpt`):
 `size(probs) == (length.(parent_states)..., length(states))`, normalised to sum to 1 over
 the **last** axis (a 1D probability vector for a root node).
+
+When constructing a specified (ground-truth or elicited) CPT, prefer the keyword or
+3-argument form, which defaults `counts` and `alpha` to zero arrays matching `size(probs)`
+and `exact_counts` to `nothing`.
 """
 struct DiscreteCPT
     node::Symbol
@@ -59,12 +67,46 @@ struct DiscreteCPT
     end
 end
 
+function DiscreteCPT(;
+        node::Symbol,
+        states::AbstractVector{Symbol},
+        probs::AbstractArray{<:Real},
+        parents::AbstractVector{Symbol} = Symbol[],
+        parent_states::AbstractVector{<:AbstractVector{Symbol}} = Vector{Symbol}[],
+        counts::Union{Nothing, AbstractArray{<:Real}} = nothing,
+        exact_counts::Union{Nothing, AbstractArray{<:Integer}} = nothing,
+        alpha::Union{Nothing, AbstractArray{<:Real}} = nothing,
+    )
+    c = counts === nothing ? zeros(Float64, size(probs)) : counts
+    a = alpha === nothing ? zeros(Float64, size(probs)) : alpha
+    return DiscreteCPT(node, parents, states, parent_states, probs, c, exact_counts, a)
+end
+
+function DiscreteCPT(
+        node::Symbol,
+        states::AbstractVector{Symbol},
+        probs::AbstractArray{<:Real};
+        parents::AbstractVector{Symbol} = Symbol[],
+        parent_states::AbstractVector{<:AbstractVector{Symbol}} = Vector{Symbol}[],
+        counts::Union{Nothing, AbstractArray{<:Real}} = nothing,
+        exact_counts::Union{Nothing, AbstractArray{<:Integer}} = nothing,
+        alpha::Union{Nothing, AbstractArray{<:Real}} = nothing,
+    )
+    return DiscreteCPT(;
+        node, states, probs, parents, parent_states, counts, exact_counts, alpha
+    )
+end
+
 """
+    DiscreteBNFit(dag, cpts; method = :specified, iss = 0.0, n_obs = 0, loglik = 0.0,
+                  em_history = Float64[], em_objective_history = Float64[],
+                  converged = true, structure_metadata = Dict{Symbol, Any}())
+    DiscreteBNFit(; dag, cpts, ...)
     DiscreteBNFit(dag, cpts, method, iss, n_obs, loglik, em_history,
                   em_objective_history, converged, structure_metadata)
 
 Immutable fitted discrete Bayesian network combining a [`BNGraph`](@ref) with learned
-[`DiscreteCPT`](@ref)s for every node.
+or specified [`DiscreteCPT`](@ref)s for every node.
 """
 struct DiscreteBNFit
     dag::BNGraph
@@ -78,6 +120,87 @@ struct DiscreteBNFit
     converged::Bool
     structure_metadata::Dict{Symbol, Any}
 end
+
+function DiscreteBNFit(
+        dag::BNGraph,
+        cpts::AbstractDict{Symbol, DiscreteCPT};
+        method::Symbol = :specified,
+        iss::Real = 0.0,
+        n_obs::Integer = 0,
+        loglik::Real = 0.0,
+        em_history::AbstractVector{<:Real} = Float64[],
+        em_objective_history::AbstractVector{<:Real} = Float64[],
+        converged::Bool = true,
+        structure_metadata::AbstractDict = Dict{Symbol, Any}(),
+    )
+    cpt_dict = Dict{Symbol, DiscreteCPT}()
+    for nm in dag.names
+        haskey(cpts, nm) ||
+            throw(ParameterLearningError("missing DiscreteCPT for node :$nm"))
+        cpt_dict[nm] = cpts[nm]
+    end
+    smeta = Dict{Symbol, Any}(Symbol(k) => v for (k, v) in pairs(structure_metadata))
+    return DiscreteBNFit(
+        dag, cpt_dict, method, Float64(iss), Int(n_obs), Float64(loglik),
+        Float64[Float64(x) for x in em_history],
+        Float64[Float64(x) for x in em_objective_history],
+        converged, smeta,
+    )
+end
+
+function DiscreteBNFit(;
+        dag::BNGraph,
+        cpts::AbstractDict{Symbol, DiscreteCPT},
+        method::Symbol = :specified,
+        iss::Real = 0.0,
+        n_obs::Integer = 0,
+        loglik::Real = 0.0,
+        em_history::AbstractVector{<:Real} = Float64[],
+        em_objective_history::AbstractVector{<:Real} = Float64[],
+        converged::Bool = true,
+        structure_metadata::AbstractDict = Dict{Symbol, Any}(),
+    )
+    return DiscreteBNFit(
+        dag, cpts;
+        method, iss, n_obs, loglik, em_history, em_objective_history, converged,
+        structure_metadata,
+    )
+end
+
+"""
+    node_cpt(fit::DiscreteBNFit, node::Symbol) -> DiscreteCPT
+    node_cpt(fit::CLGBNFit, node::Symbol) -> DiscreteCPT
+    node_cpt(fit::CredalBNFit, node::Symbol) -> CredalCPT
+
+Return the conditional probability table for `node` from a fitted Bayesian network,
+throwing an `ArgumentError` if `node` has no discrete CPT in `fit`.
+"""
+function node_cpt(fit::DiscreteBNFit, node::Symbol)
+    haskey(fit.cpts, node) ||
+        throw(ArgumentError("no CPT for node :$node (available: $(fit.dag.names))"))
+    return fit.cpts[node]
+end
+
+"""
+    cpt_probabilities(cpt::DiscreteCPT) -> Array{Float64}
+
+Return a copy of the conditional probability array stored in `cpt`.
+"""
+cpt_probabilities(cpt::DiscreteCPT) = copy(cpt.probs)
+
+"""
+    cpt_states(cpt::DiscreteCPT) -> Vector{Symbol}
+
+Return a copy of the ordered state labels of `cpt`.
+"""
+cpt_states(cpt::DiscreteCPT) = copy(cpt.states)
+
+"""
+    cpt_parents(cpt::DiscreteCPT) -> Vector{Symbol}
+
+Return a copy of the ordered parent variable names of `cpt`.
+"""
+cpt_parents(cpt::DiscreteCPT) = copy(cpt.parents)
 
 # ==============================================================================
 # 2. Exact Factor Algebra & Variable Elimination Engine
@@ -545,6 +668,22 @@ function fit_bn_bayes(
     )
 end
 
+function _state_code_map(
+        data_states::Vector{Symbol}, fit_states::Vector{Symbol}, nm::Symbol
+    )
+    cmap = Vector{Int}(undef, length(data_states))
+    for (i, st) in enumerate(data_states)
+        j = findfirst(==(st), fit_states)
+        j === nothing && throw(
+            ParameterLearningError(
+                "unknown state :$st for :$nm (fitted states: $fit_states)"
+            )
+        )
+        cmap[i] = j
+    end
+    return cmap
+end
+
 """
     update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset) -> DiscreteBNFit
 
@@ -566,6 +705,14 @@ function update_bn_bayes(prior_fit::DiscreteBNFit, new_data::DiscreteDataset)
         new_data.states[ni] == old.states ||
             throw(ParameterLearningError("state mismatch for :$nm during sequential Bayes update"))
         pa_idxs = Int[_var_index(new_data, p) for p in old.parents]
+        for (k, pnm) in enumerate(old.parents)
+            new_data.states[pa_idxs[k]] == old.parent_states[k] ||
+                throw(
+                    ParameterLearningError(
+                        "parent state mismatch for :$pnm (parent of :$nm) during sequential Bayes update"
+                    )
+                )
+        end
         ec_new = _count_family(ni, pa_idxs, new_data)
         counts_tot = old.counts .+ Float64.(ec_new)
         ec_tot = old.exact_counts === nothing ? nothing : (old.exact_counts .+ ec_new)
@@ -921,6 +1068,11 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
     n_obs = n_observations(data)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
     col_map = Int[_var_index(data, nm) for nm in dag.names]
+    code_maps = Vector{Vector{Int}}(undef, n_nodes_g)
+    for v in 1:n_nodes_g
+        nm = dag.names[v]
+        code_maps[v] = _state_code_map(data.states[col_map[v]], fit.cpts[nm].states, nm)
+    end
     strides_list = Vector{Vector{Int}}(undef, n_nodes_g)
     for v in 1:n_nodes_g
         pa = parent_lists[v]
@@ -938,15 +1090,25 @@ function bn_loglikelihood(fit::DiscreteBNFit, data::DiscreteDataset)
     pattern_cache = Dict{Vector{Int}, Float64}()
     row_buf = Vector{Int}(undef, n_nodes_g)
 
-    @inbounds for i in 1:n_obs
+    for i in 1:n_obs
         has_m = false
         for v in 1:n_nodes_g
             c = data.codes[i, col_map[v]]
-            row_buf[v] = c
-            c == 0 && (has_m = true)
+            if c == 0
+                row_buf[v] = 0
+                has_m = true
+            else
+                cmap = code_maps[v]
+                (1 <= c <= length(cmap)) || throw(
+                    ParameterLearningError(
+                        "out-of-range state code $c for :$(dag.names[v])"
+                    )
+                )
+                row_buf[v] = cmap[c]
+            end
         end
         if !has_m
-            for v in 1:n_nodes_g
+            @inbounds for v in 1:n_nodes_g
                 pa = parent_lists[v]
                 st_vec = strides_list[v]
                 lin = 1
@@ -1085,13 +1247,16 @@ function predict_node(
     r = length(t_states)
     n_obs = n_observations(data)
     probs_list, parent_lists, all_dims = _fit_ve_arrays(fit)
-    # Columns present in data (excluding target)
+    # Columns present in data (excluding target), with validated state-code maps
     obs_pairs = Tuple{Int, Int}[]
+    obs_code_maps = Vector{Vector{Int}}()
     for v in eachindex(dag.names)
         v == t_idx && continue
         nm = dag.names[v]
         if haskey(data.name_to_idx, nm)
-            push!(obs_pairs, (v, data.name_to_idx[nm]))
+            col_j = data.name_to_idx[nm]
+            push!(obs_pairs, (v, col_j))
+            push!(obs_code_maps, _state_code_map(data.states[col_j], fit.cpts[nm].states, nm))
         end
     end
 
@@ -1101,8 +1266,19 @@ function predict_node(
     key_buf = Vector{Int}(undef, length(obs_pairs))
 
     for i in 1:n_obs
-        for (k, (_, col_j)) in enumerate(obs_pairs)
-            key_buf[k] = data.codes[i, col_j]
+        for (k, (v_idx, col_j)) in enumerate(obs_pairs)
+            c = data.codes[i, col_j]
+            if c == 0
+                key_buf[k] = 0
+            else
+                cmap = obs_code_maps[k]
+                (1 <= c <= length(cmap)) || throw(
+                    ParameterLearningError(
+                        "out-of-range state code $c for :$(dag.names[v_idx])"
+                    )
+                )
+                key_buf[k] = cmap[c]
+            end
         end
         post = get(cache, key_buf, nothing)
         if post === nothing

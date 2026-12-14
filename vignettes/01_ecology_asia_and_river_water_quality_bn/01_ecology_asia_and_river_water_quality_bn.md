@@ -59,7 +59,7 @@ $N = 2500$ synthetic records using a seeded `Xoshiro` generator.
 
 ``` julia
 using BayesianNetworkLearning
-using BayesianNetworks
+import BayesianNetworks
 using FiniteKernels
 using Plots
 using Random
@@ -73,23 +73,24 @@ asia_dag = BNGraph([:A, :S, :T, :L, :B, :E, :X, :D],
 
 yn = [:no, :yes]
 asia_cpts = Dict(
-    :A => DiscreteCPT(:A, Symbol[], yn, Vector{Symbol}[], [0.99, 0.01], zeros(2), nothing, zeros(2)),
-    :S => DiscreteCPT(:S, Symbol[], yn, Vector{Symbol}[], [0.50, 0.50], zeros(2), nothing, zeros(2)),
-    :T => DiscreteCPT(:T, [:A], yn, [yn], [0.99 0.01; 0.95 0.05], zeros(2, 2), nothing, zeros(2, 2)),
-    :L => DiscreteCPT(:L, [:S], yn, [yn], [0.99 0.01; 0.90 0.10], zeros(2, 2), nothing, zeros(2, 2)),
-    :B => DiscreteCPT(:B, [:S], yn, [yn], [0.70 0.30; 0.40 0.60], zeros(2, 2), nothing, zeros(2, 2)),
-    :E => DiscreteCPT(:E, [:T, :L], yn, [yn, yn],
-                      reshape([1.0, 0.0, 0.0, 0.0,
-                               0.0, 1.0, 1.0, 1.0], 2, 2, 2),
-                      zeros(2, 2, 2), nothing, zeros(2, 2, 2)),
-    :X => DiscreteCPT(:X, [:E], yn, [yn], [0.95 0.05; 0.02 0.98], zeros(2, 2), nothing, zeros(2, 2)),
-    :D => DiscreteCPT(:D, [:B, :E], yn, [yn, yn],
-                      reshape([0.90, 0.20, 0.30, 0.10,
-                               0.10, 0.80, 0.70, 0.90], 2, 2, 2),
-                      zeros(2, 2, 2), nothing, zeros(2, 2, 2)),
+    :A => DiscreteCPT(; node=:A, states=yn, probs=[0.99, 0.01]),
+    :S => DiscreteCPT(; node=:S, states=yn, probs=[0.50, 0.50]),
+    :T => DiscreteCPT(; node=:T, parents=[:A], states=yn, parent_states=[yn],
+                      probs=[0.99 0.01; 0.95 0.05]),
+    :L => DiscreteCPT(; node=:L, parents=[:S], states=yn, parent_states=[yn],
+                      probs=[0.99 0.01; 0.90 0.10]),
+    :B => DiscreteCPT(; node=:B, parents=[:S], states=yn, parent_states=[yn],
+                      probs=[0.70 0.30; 0.40 0.60]),
+    :E => DiscreteCPT(; node=:E, parents=[:T, :L], states=yn, parent_states=[yn, yn],
+                      probs=reshape([1.0, 0.0, 0.0, 0.0,
+                                     0.0, 1.0, 1.0, 1.0], 2, 2, 2)),
+    :X => DiscreteCPT(; node=:X, parents=[:E], states=yn, parent_states=[yn],
+                      probs=[0.95 0.05; 0.02 0.98]),
+    :D => DiscreteCPT(; node=:D, parents=[:B, :E], states=yn, parent_states=[yn, yn],
+                      probs=reshape([0.90, 0.20, 0.30, 0.10,
+                                     0.10, 0.80, 0.70, 0.90], 2, 2, 2)),
 )
-asia_true_fit = DiscreteBNFit(asia_dag, asia_cpts, :mle, 0.0, 0, 0.0, Float64[],
-                              Float64[], true, Dict{Symbol,Any}())
+asia_true_fit = DiscreteBNFit(asia_dag, asia_cpts)
 
 rng = Xoshiro(1988)
 asia_ds = sample_bn(asia_true_fit, 2500; rng=rng)
@@ -143,11 +144,11 @@ md_table(["Method", "Edges", "CPDAG SHD", "Skel F1", "BIC", "BDeu(1)", "Evals"],
 
 | Method            | Edges | CPDAG SHD | Skel F1 |      BIC |  BDeu(1) | Evals |
 |:------------------|------:|----------:|--------:|---------:|---------:|------:|
-| HC (BIC)          |     9 |         8 |    0.71 | -5593.73 | -5580.77 |   119 |
-| HC (BDeu, iss=1)  |     9 |         4 |    0.94 | -5585.95 | -5570.12 |   110 |
-| HC (BDeu, iss=10) |    12 |         4 |     0.8 | -5625.89 | -5575.04 |   132 |
+| HC (BIC)          |     7 |         1 |    0.93 | -5582.59 |  -5571.2 |   102 |
+| HC (BDeu, iss=1)  |     8 |         0 |     1.0 | -5583.75 | -5570.15 |   106 |
+| HC (BDeu, iss=10) |    12 |         4 |     0.8 | -5625.89 | -5575.04 |   124 |
 | HC (K2)           |     9 |         4 |    0.94 | -5591.17 | -5577.12 |   110 |
-| Tabu (BIC)        |     9 |         8 |    0.71 | -5593.73 | -5580.77 |   133 |
+| Tabu (BIC)        |     7 |         1 |    0.93 | -5582.59 |  -5571.2 |   121 |
 | GES (BIC)         |     7 |         1 |    0.93 | -5582.59 |  -5571.2 |   126 |
 | PC-stable (G2)    |     5 |         6 |    0.77 | -6062.07 | -6052.14 |   123 |
 
@@ -187,41 +188,37 @@ eco_dag = BNGraph(
 )
 
 eco_cpts = Dict(
-    :Rainfall => DiscreteCPT(:Rainfall, Symbol[], [:dry, :wet], Vector{Symbol}[],
-                             [0.55, 0.45], zeros(2), nothing, zeros(2)),
-    :LandUse => DiscreteCPT(:LandUse, Symbol[], [:forest, :agri], Vector{Symbol}[],
-                            [0.45, 0.55], zeros(2), nothing, zeros(2)),
-    :Temperature => DiscreteCPT(:Temperature, Symbol[], [:cool, :warm], Vector{Symbol}[],
-                                [0.50, 0.50], zeros(2), nothing, zeros(2)),
+    :Rainfall => DiscreteCPT(; node=:Rainfall, states=[:dry, :wet], probs=[0.55, 0.45]),
+    :LandUse => DiscreteCPT(; node=:LandUse, states=[:forest, :agri], probs=[0.45, 0.55]),
+    :Temperature => DiscreteCPT(; node=:Temperature, states=[:cool, :warm], probs=[0.50, 0.50]),
     # Parents: (Rainfall, LandUse) -> NutrientLoad (low, moderate, high)
-    :NutrientLoad => DiscreteCPT(
-        :NutrientLoad, [:Rainfall, :LandUse], [:low, :moderate, :high],
-        [[:dry, :wet], [:forest, :agri]],
-        reshape([0.78, 0.40, 0.25, 0.06,
-                 0.18, 0.42, 0.45, 0.24,
-                 0.04, 0.18, 0.30, 0.70], 2, 2, 3),
-        zeros(2, 2, 3), nothing, zeros(2, 2, 3)),
+    :NutrientLoad => DiscreteCPT(;
+        node=:NutrientLoad, parents=[:Rainfall, :LandUse],
+        states=[:low, :moderate, :high],
+        parent_states=[[:dry, :wet], [:forest, :agri]],
+        probs=reshape([0.78, 0.40, 0.25, 0.06,
+                       0.18, 0.42, 0.45, 0.24,
+                       0.04, 0.18, 0.30, 0.70], 2, 2, 3)),
     # Parents: (Temperature, NutrientLoad) -> AlgalBloom (absent, bloom)
-    :AlgalBloom => DiscreteCPT(
-        :AlgalBloom, [:Temperature, :NutrientLoad], [:absent, :bloom],
-        [[:cool, :warm], [:low, :moderate, :high]],
-        reshape([0.94, 0.82, 0.70, 0.42, 0.35, 0.10,
-                 0.06, 0.18, 0.30, 0.58, 0.65, 0.90], 2, 3, 2),
-        zeros(2, 3, 2), nothing, zeros(2, 3, 2)),
+    :AlgalBloom => DiscreteCPT(;
+        node=:AlgalBloom, parents=[:Temperature, :NutrientLoad],
+        states=[:absent, :bloom],
+        parent_states=[[:cool, :warm], [:low, :moderate, :high]],
+        probs=reshape([0.94, 0.82, 0.70, 0.42, 0.35, 0.10,
+                       0.06, 0.18, 0.30, 0.58, 0.65, 0.90], 2, 3, 2)),
     # Parents: (Temperature, AlgalBloom) -> Hypoxia (oxic, hypoxic)
-    :Hypoxia => DiscreteCPT(
-        :Hypoxia, [:Temperature, :AlgalBloom], [:oxic, :hypoxic],
-        [[:cool, :warm], [:absent, :bloom]],
-        reshape([0.95, 0.80, 0.45, 0.12,
-                 0.05, 0.20, 0.55, 0.88], 2, 2, 2),
-        zeros(2, 2, 2), nothing, zeros(2, 2, 2)),
+    :Hypoxia => DiscreteCPT(;
+        node=:Hypoxia, parents=[:Temperature, :AlgalBloom],
+        states=[:oxic, :hypoxic],
+        parent_states=[[:cool, :warm], [:absent, :bloom]],
+        probs=reshape([0.95, 0.80, 0.45, 0.12,
+                       0.05, 0.20, 0.55, 0.88], 2, 2, 2)),
     # Parent: Hypoxia -> FishHealth (healthy, stressed)
-    :FishHealth => DiscreteCPT(
-        :FishHealth, [:Hypoxia], [:healthy, :stressed], [[:oxic, :hypoxic]],
-        [0.90 0.10; 0.18 0.82], zeros(2, 2), nothing, zeros(2, 2)),
+    :FishHealth => DiscreteCPT(;
+        node=:FishHealth, parents=[:Hypoxia], states=[:healthy, :stressed],
+        parent_states=[[:oxic, :hypoxic]], probs=[0.90 0.10; 0.18 0.82]),
 )
-eco_truth = DiscreteBNFit(eco_dag, eco_cpts, :mle, 0.0, 0, 0.0, Float64[], Float64[],
-                          true, Dict{Symbol,Any}())
+eco_truth = DiscreteBNFit(eco_dag, eco_cpts)
 
 eco_ds = sample_bn(eco_truth, 1200; rng=Xoshiro(2004))
 
@@ -255,8 +252,8 @@ md_table(["Algorithm", "Edges", "CPDAG SHD", "DAG SHD", "Skel F1", "Dir F1"],
 
 | Algorithm      | Edges | CPDAG SHD | DAG SHD | Skel F1 | Dir F1 |
 |:---------------|------:|----------:|--------:|--------:|-------:|
-| HC (BIC)       |     7 |         3 |       3 |   0.857 |  0.714 |
-| Tabu (BIC)     |     7 |         3 |       3 |   0.857 |  0.714 |
+| HC (BIC)       |     7 |         0 |       0 |     1.0 |    1.0 |
+| Tabu (BIC)     |     7 |         0 |       0 |     1.0 |    1.0 |
 | GES (BIC)      |     7 |         0 |       0 |     1.0 |    1.0 |
 | PC-stable (G2) |     6 |         1 |       1 |   0.923 |  0.923 |
 

@@ -88,15 +88,12 @@ clg_dag = BNGraph([:LandUse, :RiparianBuffer, :Rainfall, :Nitrate, :BenthicBioma
 
 clg_fit = fit_clg_bn(clg_dag, hds)
 
-# Inspect learned per-regime nitrate regression parameters
-cn_nit = clg_fit.clg_nodes[:Nitrate]
-clg_rows = []
-for (j, bf) in enumerate(cn_nit.discrete_parent_states[2]),
-    (i, lu) in enumerate(cn_nit.discrete_parent_states[1])
-    cfg = i + (j - 1) * 2
-    push!(clg_rows, [string(lu, " / ", bf), cn_nit.counts[cfg],
-                     cn_nit.intercepts[cfg], cn_nit.coefficients[cfg], cn_nit.sds[cfg]])
-end
+# Inspect learned per-regime nitrate regression parameters via public accessors
+clg_rows = [
+    [join([string(last(kv)) for kv in r.config], " / "), r.count,
+     r.intercept, r.coefficients[1], r.sd]
+    for r in clg_regimes(node_fit(clg_fit, :Nitrate))
+]
 md_table(["Regime (LandUse / Buffer)", "n", "Intercept", "Slope (Rainfall)", "Residual SD"],
          clg_rows; digits=3)
 ```
@@ -141,21 +138,24 @@ println("Implied copula correlation (Q, P) = ", round(copula_correlation(cop_fit
 samp_gauss = sample_gaussian_bn(g_naive, 2000; rng=Xoshiro(11))
 samp_cop = sample_copula_bn(cop_fit, 2000; rng=Xoshiro(11))
 
-p_neg_gauss = mean(samp_gauss.data[:, 3] .< 0.0)
-p_neg_cop = mean(samp_cop.data[:, 3] .< 0.0)
+chl_gauss = variable_values(samp_gauss, :Chlorophyll)
+chl_cop = variable_values(samp_cop, :Chlorophyll)
+
+p_neg_gauss = mean(chl_gauss .< 0.0)
+p_neg_cop = mean(chl_cop .< 0.0)
 
 plt_cop = plot(layout=(1, 2), size=(720, 340))
 histogram!(plt_cop[1], chlorophyll; normalize=:pdf, alpha=0.55, bins=35,
            label="Observed Chl-a", xlabel="Chlorophyll-a (ug/L)", ylabel="Density",
            title="Naive Linear-Gaussian BN")
-histogram!(plt_cop[1], samp_gauss.data[:, 3]; normalize=:pdf, alpha=0.45, bins=35,
+histogram!(plt_cop[1], chl_gauss; normalize=:pdf, alpha=0.45, bins=35,
            label="Gaussian BN sample")
 vline!(plt_cop[1], [0.0]; linestyle=:dash, color=:crimson, label="Zero boundary")
 
 histogram!(plt_cop[2], chlorophyll; normalize=:pdf, alpha=0.55, bins=35,
            label="Observed Chl-a", xlabel="Chlorophyll-a (ug/L)", ylabel="Density",
            title="Gaussian Copula BN")
-histogram!(plt_cop[2], samp_cop.data[:, 3]; normalize=:pdf, alpha=0.45, bins=35,
+histogram!(plt_cop[2], chl_cop; normalize=:pdf, alpha=0.45, bins=35,
            label="Copula BN sample")
 png_figure(plt_cop)
 ```
@@ -163,10 +163,10 @@ png_figure(plt_cop)
 ```{julia}
 md_table(["Model", "Median Chl-a", "90th pct Chl-a", "Fraction < 0 (unphysical)"],
          [["Observed data", median(chlorophyll), quantile(chlorophyll, 0.9), 0.0],
-          ["Linear-Gaussian BN", median(samp_gauss.data[:, 3]),
-           quantile(samp_gauss.data[:, 3], 0.9), p_neg_gauss],
-          ["Gaussian Copula BN", median(samp_cop.data[:, 3]),
-           quantile(samp_cop.data[:, 3], 0.9), p_neg_cop]]; digits=3)
+          ["Linear-Gaussian BN", median(chl_gauss),
+           quantile(chl_gauss, 0.9), p_neg_gauss],
+          ["Gaussian Copula BN", median(chl_cop),
+           quantile(chl_cop, 0.9), p_neg_cop]]; digits=3)
 ```
 
 While the naive linear-Gaussian BN produces a large fraction of physically impossible
@@ -188,15 +188,7 @@ disc_hm = discretize_data(hds; method=:hartemink, n_bins=3, init_bins=9)
 ds_full = disc_hm.dataset
 
 # Mask 20% of entries MCAR (ensuring at least 1 observed variable per row)
-rng_m = Xoshiro(404)
-codes_miss = copy(ds_full.codes)
-for i in 1:size(codes_miss, 1)
-    for j in 1:size(codes_miss, 2)
-        rand(rng_m) < 0.20 && (codes_miss[i, j] = 0)
-    end
-    all(==(0), view(codes_miss, i, :)) && (codes_miss[i, 1] = ds_full.codes[i, 1])
-end
-ds_miss = DiscreteDataset(ds_full.names, ds_full.states, codes_miss)
+ds_miss = mask_missing(ds_full, 0.20; rng=Xoshiro(404))
 ds_cc = complete_cases(ds_miss)
 println("Total rows: ", n_observations(ds_miss),
         ", complete cases retained by listwise deletion: ", n_observations(ds_cc))

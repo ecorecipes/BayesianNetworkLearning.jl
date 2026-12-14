@@ -21,8 +21,11 @@ n_observations
 n_variables
 variable_names
 variable_states
+variable_values
 is_complete
 complete_cases
+mask_missing
+repeat_observations
 discretize_data
 ```
 

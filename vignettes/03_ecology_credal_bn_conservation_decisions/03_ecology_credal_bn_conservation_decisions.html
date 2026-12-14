@@ -2,16 +2,19 @@
 <html xmlns="http://www.w3.org/1999/xhtml" lang="en-GB" xml:lang="en-GB">
 <head>
   <meta charset="utf-8" />
-  <meta name="generator" content="pandoc" />
+  <meta name="generator" content="pandoc 3.10" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
   <meta name="author" content="Simon Frost" />
   <title>Imprecise Dirichlet Credal Bayesian networks for small-sample conservation decisions (Walley 1996; Zaffalon 2002; Marcot et al. 2006)</title>
   <style>
 
-code{white-space: pre-wrap;}
 span.smallcaps{font-variant: small-caps;}
-div.columns{display: flex; gap: min(4vw, 1.5em);}
-div.column{flex: auto; overflow-x: auto;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
 div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
 
 ul.task-list[class]{list-style: none;}
@@ -530,27 +533,26 @@ fixed) and also verify exact rational
 <span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>ea_counts <span class="op">=</span> <span class="dt">Int</span>[]</span>
 <span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> m <span class="kw">in</span> mults</span>
-<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    codes_rep <span class="op">=</span> <span class="fu">repeat</span>(amphib_ds.codes, m, <span class="fl">1</span>)</span>
-<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    ds_rep <span class="op">=</span> <span class="fu">DiscreteDataset</span>(amphib_ds.names, amphib_ds.states, codes_rep)</span>
-<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    cbn_rep <span class="op">=</span> <span class="fu">fit_credal_bn</span>(amphib_dag, ds_rep; s<span class="op">=</span><span class="fl">2.0</span>)</span>
-<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>    mb_rep <span class="op">=</span> <span class="fu">credal_marginal_bounds</span>(cbn_rep, <span class="op">:</span>Occupancy;</span>
-<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>                                    evidence<span class="op">=</span><span class="fu">Dict</span>(<span class="op">:</span>Hydroperiod <span class="op">=&gt;</span> <span class="op">:</span>long))</span>
-<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    cs_rep <span class="op">=</span> <span class="fu">to_credal_set</span>(mb_rep)</span>
-<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    prob_rep <span class="op">=</span> <span class="fu">DecisionProblem</span>(payoffs, cs_rep)</span>
-<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(n_vals, <span class="fu">n_observations</span>(ds_rep))</span>
-<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(widths_viable, mb_rep.upper[<span class="fl">3</span>] <span class="op">-</span> mb_rep.lower[<span class="fl">3</span>])</span>
-<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(gm_choices, <span class="fu">first</span>(<span class="fu">decide</span>(prob_rep, <span class="fu">GammaMaximin</span>()).chosen))</span>
-<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(ea_counts, <span class="fu">length</span>(<span class="fu">decide</span>(prob_rep, <span class="fu">EAdmissible</span>()).chosen))</span>
-<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
-<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a><span class="co"># Record provenance in ResilienceCore</span></span>
-<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>cred_ledger <span class="op">=</span> <span class="fu">derivation_ledger</span>(cbn_s2; name<span class="op">=:</span>amphibian_credal_bn)</span>
-<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">&quot;ResilienceCore ledger: &quot;</span>, cred_ledger)</span>
-<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a><span class="fu">md_table</span>([<span class="st">&quot;Survey sites N&quot;</span>, <span class="st">&quot;Viable interval width (s=2)&quot;</span>, <span class="st">&quot;GammaMaximin choice&quot;</span>,</span>
-<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;Number of E-admissible actions&quot;</span>],</span>
-<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>         [[n_vals[i], widths_viable[i], gm_choices[i], ea_counts[i]]</span>
-<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>          for i <span class="kw">in</span> <span class="fu">eachindex</span>(n_vals)]; digits<span class="op">=</span><span class="fl">3</span>)</span></code></pre></div>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>    ds_rep <span class="op">=</span> <span class="fu">repeat_observations</span>(amphib_ds, m)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>    cbn_rep <span class="op">=</span> <span class="fu">fit_credal_bn</span>(amphib_dag, ds_rep; s<span class="op">=</span><span class="fl">2.0</span>)</span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    mb_rep <span class="op">=</span> <span class="fu">credal_marginal_bounds</span>(cbn_rep, <span class="op">:</span>Occupancy;</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>                                    evidence<span class="op">=</span><span class="fu">Dict</span>(<span class="op">:</span>Hydroperiod <span class="op">=&gt;</span> <span class="op">:</span>long))</span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>    cs_rep <span class="op">=</span> <span class="fu">to_credal_set</span>(mb_rep)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>    prob_rep <span class="op">=</span> <span class="fu">DecisionProblem</span>(payoffs, cs_rep)</span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(n_vals, <span class="fu">n_observations</span>(ds_rep))</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(widths_viable, mb_rep.upper[<span class="fl">3</span>] <span class="op">-</span> mb_rep.lower[<span class="fl">3</span>])</span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(gm_choices, <span class="fu">first</span>(<span class="fu">decide</span>(prob_rep, <span class="fu">GammaMaximin</span>()).chosen))</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    <span class="fu">push!</span>(ea_counts, <span class="fu">length</span>(<span class="fu">decide</span>(prob_rep, <span class="fu">EAdmissible</span>()).chosen))</span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a><span class="cf">end</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Record provenance in ResilienceCore</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>cred_ledger <span class="op">=</span> <span class="fu">derivation_ledger</span>(cbn_s2; name<span class="op">=:</span>amphibian_credal_bn)</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a><span class="fu">println</span>(<span class="st">&quot;ResilienceCore ledger: &quot;</span>, cred_ledger)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a><span class="fu">md_table</span>([<span class="st">&quot;Survey sites N&quot;</span>, <span class="st">&quot;Viable interval width (s=2)&quot;</span>, <span class="st">&quot;GammaMaximin choice&quot;</span>,</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>          <span class="st">&quot;Number of E-admissible actions&quot;</span>],</span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>         [[n_vals[i], widths_viable[i], gm_choices[i], ea_counts[i]]</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>          for i <span class="kw">in</span> <span class="fu">eachindex</span>(n_vals)]; digits<span class="op">=</span><span class="fl">3</span>)</span></code></pre></div>
 <pre><code>Exact rational CredalSet type: CredalSet{Rational{Int64}}
 Exact vertices at (Hydroperiod=long, InvasiveFish=present):
   Rational{Int64}[5//8, 1//4, 1//8]

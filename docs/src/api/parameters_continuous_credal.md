@@ -9,6 +9,10 @@ CurrentModule = BayesianNetworkLearning
 ```@docs
 DiscreteCPT
 DiscreteBNFit
+node_cpt
+cpt_probabilities
+cpt_states
+cpt_parents
 fit_bn_mle
 fit_bn_bayes
 update_bn_bayes
@@ -31,6 +35,8 @@ gaussian_loglikelihood
 sample_gaussian_bn
 CLGNodeFit
 CLGBNFit
+node_fit
+clg_regimes
 fit_clg_bn
 clg_loglikelihood
 sample_clg_bn

@@ -228,8 +228,7 @@ gm_choices = Symbol[]
 ea_counts = Int[]
 
 for m in mults
-    codes_rep = repeat(amphib_ds.codes, m, 1)
-    ds_rep = DiscreteDataset(amphib_ds.names, amphib_ds.states, codes_rep)
+    ds_rep = repeat_observations(amphib_ds, m)
     cbn_rep = fit_credal_bn(amphib_dag, ds_rep; s=2.0)
     mb_rep = credal_marginal_bounds(cbn_rep, :Occupancy;
                                     evidence=Dict(:Hydroperiod => :long))
